@@ -46,6 +46,16 @@ Since the 2.0 promotion (plan: `2026-11-01-wcpos-2.0-promotion-and-beta-plan.md`
 - [ ] **A3. Plugin legs decided.** Free/Pro ride if either has commits since its tag OR A2 moved OR A2b ruled a minor bump (a version-only plugin release on the new lane: the app now relies on something an earlier plugin patch shipped, so the plugin needs no code change but every merchant must be moved onto the new `<major.minor>`). Write "plugins: required because …" or "plugins: unchanged because …" in the record.
 - [ ] **A4. Mobile decided by `eas fingerprint:compare --build-id <shipped build>` for BOTH platforms**, never a local `fingerprint:generate`. Same → OTA; different → store build (owner's call). Record the build ids and runtime versions.
 - [ ] **A5. Nobody else is on a train.** `ListAgents` / issue comment trail. Record it.
+- [ ] **A6. Ready items sweep, before the plan goes to Paul for the release word.** Mandatory on every train. *(2.0.7, 29 Nov: shipped without woocommerce-pos#2854, ready and waiting on Paul's merge word since 28 Nov, and without the translations release translations#560/#561. Paul, 2026-11-30: "If you have stuff you know should go into the release, you need to make sure it goes into that release.")*
+  - **List** every item below, for every line the train touches or could touch: core, Pro, monorepo, the bridge and other extensions, translations, docs, and electron:
+    - every open machine PR, from `gh pr list -R wcpos/<repo> --state open --author app/wcpos-mini` per repo;
+    - every `~/agent/state/waiting-on-paul.json` row that is targeted at the train or relevant to it.
+  - **Mark each item** in a table in the run record:
+    - **IN**, with the exact word needed from Paul ("merge 2854", "bypass 560");
+    - or **OUT**, with the reason (a later train, not ready and why, or held by Paul's ruling, quoted).
+    - "Not looked at" is not a reason.
+  - **The release ask carries the table.** The message that asks Paul for the release word includes the whole table, so the IN words can be given in the same reply. Refresh it before each later release word in the same train; an item that became ready after the first ask is added, not left for the next train.
+  - **The cut waits for IN items.** C1 (and C2, C3 and C4 for their lines) does not start while an IN item is unmerged. To ship without it, Paul moves it to OUT in words, and the record quotes him.
 
 ## B. Notes — written BEFORE any release PR is opened
 
@@ -99,4 +109,5 @@ Since the 2.0 promotion (plan: `2026-11-01-wcpos-2.0-promotion-and-beta-plan.md`
 | Stale vendored worker | free `opfs-worker-drift.yml` vs the highest `v1.10.x` bundle tag, fails closed | 1.10.10 |
 | Electron built against the wrong app | electron `monorepo-drift.yml` against `.monorepo-ref` | 1.10.x |
 | Undeliverable OTA | `fingerprint.config.js` skips app-config versions; `check-runtime-version-invariance.sh` | monorepo#2087 |
+| A ready item left out of the release | **no mechanism yet**. A6 is the guard. Candidate: a train script that prints the A6 table from `gh pr list --author app/wcpos-mini` per repo and from `waiting-on-paul.json` | open |
 | Plugin readme missing the app notes | **no mechanism yet** — B2/B3 are the guard. Candidate: a train script that generates the readme entry from the app notes file + plugin notes file, and a drift check between the app release body and the readme entry | open |
