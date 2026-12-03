@@ -64,6 +64,17 @@ Names follow the pattern 2.0 shipped: `<verb>_woocommerce_pos_<noun>`. 28 rows: 
 - No permission carries a number. Numeric limits are store settings.
 - The Access screen's existing rows that are not in this table (Use the POS, Manage POS settings in WP Admin, Delete products, Delete coupons, Manage categories) stay as they are.
 
+**Reserved for the Coupons API, not built in this release.** These names are taken now so the list above does not reuse them. Each joins the table in the release that ships stored value (gift cards and store credit at the till):
+
+| Group | Owner-facing name | Capability | Kind | Without it |
+|---|---|---|---|---|
+| Selling | Redeem a customer's balance without the card or code | `redeem_woocommerce_pos_stored_value` | action | balance applied only from a card or code in hand |
+| After the sale | Refund stored value as cash | `refund_woocommerce_pos_stored_value_as_cash` | action | stored value refunded back to the card or credit only |
+| Selling | Discount a gift card or store credit sale | `discount_woocommerce_pos_stored_value` | action | no discount on a line that sells stored value |
+
+- The first matters only for wallets and points, which the first stored-value release does not ship.
+- The ceiling on a redeem without the card or code is a store setting, not part of the capability, by the rule above that no permission carries a number.
+
 ## 4. Slice 1: the foundation
 
 **Plugin (Free).**
