@@ -69,7 +69,8 @@ Observations that are not defects: sumup, mollie, square, mercadopago and T have
 ### Pinning (callers)
 - **Pick**: SHA plus a version comment, `@<40-hex> # v1.2.0`. G cuts semver releases (it has no tags today; Observed). Dependabot's `github-actions` ecosystem bumps the pin, and the existing `dependabot-auto-merge` merges non-major bumps. Inferred: Dependabot updates job-level `uses:` refs that carry a version comment. Slice 2's follow-up verifies it on the first G release after v1.0.0.
 - Trade-off against a moving `@v1` tag:
-  - The bump PR is a per-repo canary: a bad G change goes red in that repo's CI and is not merged.
+  - The bump PR is a canary only for a shared workflow that runs on that PR *and* is a required check there. GitHub auto-merge waits for required checks only (Inferred from GitHub's documented behaviour). Today that holds for review-gate alone, in the 7 repos that require it: F, P, M, electron, stripe, windcave, payarc (Observed via `gh api …/rules/branches/main`). It does not hold for conformance: it is required in no repo (Observed), and a Dependabot run receives no Actions secrets, so the Pro checkout cannot run (stripe `test.yml:153-154` skips the job for `dependabot[bot]` and says why; stripe, windcave, payarc and sumup have no Dependabot secrets, Observed). Workflows triggered by push, schedule or dispatch (release, translations, update-test-matrix, deploy-dev) never run on the bump PR at all.
+  - So the guard that stops a bad G change sits in G, before the tag: Cross-repo ordering rule 1 tags only a SHA that one caller has already run green. A Dependabot bump then moves each repo to a tested SHA, and the bump PR adds a canary only for review-gate.
   - The README's recorded SHA rule (`stubs/README.md`) stays true.
   - Cost: rollout waits for the weekly Dependabot run, and the 7 extension repos that have no `dependabot.yml` must gain one plus the auto-merge stub.
   - `@v1` costs nothing per repo but ships every G change to 13 repos at once. For review-gate, whose publisher holds `statuses: write`, that removes the canary.
@@ -108,12 +109,12 @@ Lane: `main` for every slice; for G and X `main` is the only lane. Ordering prin
 - Each PR:
   - Replaces the conformance job with a `uses:` call.
   - Re-pins review-gate and dependabot-auto-merge refs to v1.0.0's SHA (review-gate.yml is unchanged, so behaviour is unchanged).
-  - Adds `.github/dependabot.yml` (github-actions, weekly, grouped) and the auto-merge stub where missing (depends on Q1).
+  - Adds `.github/dependabot.yml` (github-actions, weekly, grouped) and the auto-merge stub where missing (depends on Q1). Admin precondition: the repo's "Allow auto-merge" setting is on (today only stripe and sumup; Observed via `gh api repos/wcpos/<repo> --jq .allow_auto_merge`), or the stub's `gh pr merge --auto` step fails (Inferred).
+  - Puts `if: github.actor != 'dependabot[bot]'` on the calling conformance job (stripe and sumup have it today). A Dependabot run has no `WCPOS_BOT_PRIVATE_KEY`, so without it the job goes red on every bump.
 - Per-repo extras:
   - windcave and mercadopago: split lint and case-collision into a `lint` job; trigger `push: [main]`.
   - sumup: fix the POT package name and URL.
   - stripe and windcave: `fromJSON(inputs.pr || 0)`.
-  - stripe and sumup: keep `if: github.actor != 'dependabot[bot]'` on the calling job.
   - square: `phpunit-binary: ../woocommerce-pos-pro/vendor/bin/phpunit`, `composer-no-dev: true`, php `["8.1","8.3"]`.
   - T: `slug: '{{PLUGIN_SLUG}}'`, `phpunit-config: phpunit.xml.dist`, `phpunit-filter: 'Tests\\'`. This drops `ref: next`.
 - Added ~25–40 each (~280 total). Risk low.
@@ -230,6 +231,7 @@ Lane: `main` for every slice; for G and X `main` is the only lane. Ordering prin
 ## Cross-repo ordering
 
 1. G slice merges, then the PM tags `vX.Y.Z`, then the callers adopt. An adopter merged against an untagged branch SHA works until that branch is deleted. Then every run fails "workflow not found". Rule: callers merge only SHAs reachable from a G tag. Slice 2 may *open* early on the branch SHA, as the canary.
+   - No tag without a green canary. For every reusable workflow a G release adds or changes, one caller runs it pinned to the exact SHA the PM will tag, before the tag: a human-opened PR for a `pull_request` workflow (it receives secrets, unlike a Dependabot run), or a `workflow_dispatch` from a caller branch for a push, schedule or dispatch workflow. The PM tags only that SHA and links the green run in the release notes. This, not the Dependabot bump PR, is what stops a bad G change reaching 13 repos (see Design §Pinning).
 2. The order within G does not matter (each reusable workflow is independent). Recommended order: 1 → 10 → 15 → 22 → 28.
 3. F before P for slices 25–26: P copies F's scanner.
 4. M1–M5 are independent of G and of each other. One open M slice at a time, because they all edit `scripts/ci-workflows.test.mjs`.
@@ -277,7 +279,7 @@ Lane: `main` for every slice; for G and X `main` is the only lane. Ordering prin
 
 **Edit `README.md`** (currently just `# .github`). Add a "Calling a shared workflow" section, ≤15 lines:
 - `uses: wcpos/.github/.github/workflows/<file>@<40-hex sha> # vX.Y.Z`
-- The SHA must be reachable from a release tag.
+- The SHA must be reachable from a release tag, and a release is tagged only after one caller ran the changed workflow green at that SHA.
 - Dependabot (`github-actions` ecosystem) bumps the pin, and `dependabot-auto-merge` merges minor and patch bumps.
 - An input removal or rename is a major release.
 - Name the callers of `extension-conformance.yml` and its inputs.
@@ -306,10 +308,11 @@ Lane: `main` for every slice; for G and X `main` is the only lane. Ordering prin
 ## Open questions for the project manager
 
 **Q1. Caller pin policy** (gates slices 2+ and the README text in slice 1).
-- (A) SHA + `# vX.Y.Z` comment, bumped by Dependabot and auto-merged. This adds `dependabot.yml` + the auto-merge stub to 7 extension repos and T, which needs the `wcpos-project-bot` app installed there.
-- (B) Moving `@v1` tag behind a tag ruleset: zero per-repo PRs, no canary, and it contradicts `stubs/README.md`.
+- (A) SHA + `# vX.Y.Z` comment, bumped by Dependabot and auto-merged. This adds `dependabot.yml` + the auto-merge stub to 7 extension repos and T, which needs the `wcpos-project-bot` app installed there and "Allow auto-merge" switched on (off today in all but stripe and sumup; Observed).
+- (B) Moving `@v1` tag behind a tag ruleset: zero per-repo PRs, and it contradicts `stubs/README.md`.
 - (C) Hand-bumped SHAs (status quo).
-- **Pick: A.** The bump PR is the canary and the recorded SHA rule stands.
+- In all three the guard against a bad G change is the pre-tag canary (Cross-repo ordering rule 1). Only review-gate gets a second, per-repo canary from the bump PR, under (A) or (C).
+- **Pick: A.** The recorded SHA rule stands, each repo moves only to a SHA that already ran green in one caller, and a repo can stay one release behind while a problem is found.
 
 **Q2. Moving the lane-coverage scanner into G** is a pure ~860-line relocation over the 600 law, and needs a same-hour ruleset rename of `REST lane coverage` in F and P.
 - (A) Ask the owner to lift for that one PR after slices 25–26.

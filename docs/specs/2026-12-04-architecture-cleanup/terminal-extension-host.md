@@ -154,7 +154,7 @@ Release order inside each slice: tag the repo. Extension slices also need a `wcp
   - Claims only when the method differs or the title is empty.
   - Re-enters under a caller's lock.
 - **Risk:** medium; money path yes.
-- **Deps:** the Pro build must vendor Free ≥ v2.0.8 (`Ledger::fresh` public). Check `vendor/wcpos/woocommerce-pos/woocommerce-pos.php` Version in the release zip.
+- **Deps:** the Pro build must vendor Free ≥ v2.0.8 (`Ledger::fresh` public) and above the Free that Pro 2.0.8 (or any newer Pro already released) bundles (Cross-repo ordering steps 1–2). Check `vendor/wcpos/woocommerce-pos/woocommerce-pos.php` Version in the release zip.
 - **Unchanged behaviour:** a new function only; no existing caller changes.
 
 ### Slice 4: Pro `wcpos_pro_save_reader_settings()`
@@ -183,7 +183,7 @@ Release order inside each slice: tag the repo. Extension slices also need a `wcp
   - The webhook and legacy-adoption scripts stub `wcpos_pro_complete_order` and pin the outcomes `completed` / `already_paid` / `busy` → queue.
   - `pos-reader-mirror.php` is rewritten against the stubbed writer.
 - **Risk:** medium; money path yes.
-- **Deps:** slices 2–4 released. Same PR: `REQUIRED_PRO_VERSION` = that Pro version, plus a catalog PR setting `requires_wcpos` to its bundled Free version.
+- **Deps:** slices 2–4 released. Same PR: `REQUIRED_PRO_VERSION` = that Pro version, plus a catalog PR setting `requires_wcpos` to its bundled Free version, which must be above every earlier Pro's bundled Free (Cross-repo ordering step 3).
 - **Unchanged behaviour:** the outcomes map onto the old return values one for one. Name the lock-wait change in the PR.
 
 ### Slice 6: Stripe onto the host steps (+ Text Domain header)
@@ -230,14 +230,14 @@ Release order inside each slice: tag the repo. Extension slices also need a `wcp
 
 ## Cross-repo ordering
 
-1. **Free:** nothing new. v2.0.8 already carries public `Ledger::fresh()`.
-2. **Pro:** slices 2, 3 and 4 in one Pro release. The build must vendor Free ≥ 2.0.8.
-3. **Catalog plus extensions:** slices 5, 6 and 7, each a tag with a catalog PR raising `requires_wcpos` to the Free version bundled in that Pro release.
+1. **Free:** no code change. v2.0.8 already carries public `Ledger::fresh()`. But a Free release that bumps `VERSION` must come before the Pro release in step 2 whenever Free `main` still carries the version an earlier Pro bundled (today it does: Free `main` is 2.0.8 and Pro 2.0.8 bundles Free 2.0.8; Observed in `woocommerce-pos.php:28` and the Pro v2.0.8 release notes).
+2. **Pro:** slices 2, 3 and 4 in one Pro release. The build must vendor a Free version strictly above the Free bundled by every earlier Pro release, and ≥ 2.0.8.
+3. **Catalog plus extensions:** slices 5, 6 and 7, each a tag with a catalog PR raising `requires_wcpos` to the Free version bundled in that Pro release. Before tagging, read the previous Pro release's "bundled free plugin moves from X to Y" line (or `vendor/wcpos/woocommerce-pos/woocommerce-pos.php` `VERSION` in its zip) and confirm the floor is above Y. If it is not, stop: the floor does not exclude that Pro.
 4. **Template:** slice 8, any time after Pro.
 5. **Slice 1** is independent and ships first. It needs no Pro change.
 
 **What breaks out of order:**
-- An extension slice tagged before the Pro release: the raised `REQUIRED_PRO_VERSION` gate refuses to start on older Pro, and the gateway is gone until Pro updates. The catalog floor stops the auto-update from being offered; a manual zip install still hits the gate. Without the bump, the webhook would fatal on an undefined `wcpos_pro_complete_order`. So the bump and the call land in the same PR.
+- An extension slice tagged before the Pro release: the raised `REQUIRED_PRO_VERSION` gate refuses to start on older Pro, and the gateway is gone until Pro updates. The catalog floor stops the auto-update from being offered, but only to a Pro whose bundled Free is below the floor: Pro's updater compares `requires_wcpos` with the bundled Free's `VERSION` alone (`Extensions_Updater.php:143-151`, which imports `WCPOS\WooCommercePOS\VERSION` as `WCPOS_VERSION` at `:14`; O). An older Pro that bundles the same Free version is offered the update and loses the gateway. That case is live, not theoretical: Pro 2.0.8 bundles Free 2.0.8, Free `main` is still 2.0.8, and a Pro release need not move the bundled Free (Pro 1.11.8 shipped Free 1.11.7 with no Pro change; O from the release notes); steps 1–3 exist to rule that out. A manual zip install still hits the gate. Without the bump, the webhook would fatal on an undefined `wcpos_pro_complete_order`. So the bump and the call land in the same PR.
 - Slice 2 shipped after the bumps: double notices on every admin page of sites whose Pro is behind.
 
 ## Implementer brief: slice 1
@@ -296,4 +296,4 @@ Release order inside each slice: tag the repo. Extension slices also need a `wcp
 3. **Minimum-version policy for slices 5–7.**
    - (a) Raise `REQUIRED_PRO_VERSION` plus the catalog `requires_wcpos` in the same PR.
    - (b) Keep the old code behind `function_exists( 'wcpos_pro_complete_order' )`.
-   - **Pick (a)**. The catalog floor already prevents the gateway-loss case for auto-updates, and (b) is the compatibility layer the rules forbid.
+   - **Pick (a)**. The catalog floor prevents the gateway-loss case for auto-updates once Cross-repo ordering steps 1–3 make the floor a Free version no earlier Pro bundled, and (b) is the compatibility layer the rules forbid.

@@ -249,7 +249,7 @@ None. Every slice is app-only on `main`; there is no plugin, extension or Electr
 > export function readOrderPayments(order: { total?: string | number | null; meta_data?: readonly MetaDataEntry[] | null }, options?: { dp?: number; methods?: readonly PaymentMethodDescriptor[] | Readonly<Record<string, PaymentMethodDescriptor>> }): OrderPayments
 > ```
 > **Implementation.**
-> - `rows = readLedger(order.meta_data)` and `view = derive(order.total, rows, options.methods ?? [], { dp })` with `dp = options.dp ?? 2`.
+> - `options` may be omitted (the reports and paid-sale callers below pass none), so read it as `const { dp = 2, methods = [] } = options ?? {}`. Then `rows = readLedger(order.meta_data)` and `view = derive(order.total, rows, methods, { dp })`.
 > - `taken = effectiveRows(rows).filter(isSettledPaymentRow)`.
 > - `paidMinor` / `balanceMinor = toMinor(view.paid | view.balance, dp)`.
 > - Return `{ ...view, rows, taken, paidMinor, balanceMinor }`.

@@ -93,7 +93,7 @@ function intAttr(el, name, fallback, bounds): number // existing grammar; a vali
 - `check` is offline: copies match the manifest, so nobody hand-edits a copy. Required, in the Lint job.
 - `check --online` compares the manifest against Free `main`, so the app learns Free moved. Where this runs is open question 1.
 
-**Leverage.** A new shared fact is one JSON edit in Free plus `pull` in the app, and any mismatch fails a test on the side that is behind. Free and app are both public repos (Observed via `gh api`), so CI needs no token beyond `GITHUB_TOKEN`.
+**Leverage.** A new shared fact is one JSON edit in Free plus `pull` in the app. The checks prove consistency, not freshness. The offline `check` and the app's tests prove the app's copy is the pinned Free commit's file and that the TS matches it; Free's tests pin Free to its own file. After Free changes a contract and before anyone runs `pull`, all of them still pass against the app's old copy (Inferred from the mechanism). Only `check --online` reports that the copy is behind Free, and open question 1 decides where it runs. Free and app are both public repos (Observed via `gh api`), so CI needs no token beyond `GITHUB_TOKEN`.
 
 **Alternative rejected: publish `@wcpos/sync-core` to GitHub Packages and pin it with a hash.**
 - Free's PHPUnit would need an npm install from an authenticated registry inside wp-env.

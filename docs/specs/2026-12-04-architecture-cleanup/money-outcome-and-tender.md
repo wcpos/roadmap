@@ -171,7 +171,7 @@ Everything is in the monorepo. No plugin or extension release is involved: serve
 >
 > **Create** `pos/checkout/money-outcome.ts` (paths relative to `packages/core/src/screens/main/`). Exports:
 > - `interface MoneyReport { level: 'info' | 'warn' | 'error'; message: string; code?: ErrorCode; toast?: { title?: string; text2?: string }; context?: Record<string, unknown> }`
-> - `sayMoneyReport(logger, report, base)`: calls `logger[report.level](report.message, { ...(report.code ? { code } : {}), showToast: true, ...(report.toast ? { toast } : {}), context: { ...base, ...report.context } })`. Never add a `code` or `toast` key that the site did not have before.
+> - `sayMoneyReport(logger, report, base)`: calls `logger[report.level](report.message, { ...(report.code ? { code: report.code } : {}), showToast: true, ...(report.toast ? { toast: report.toast } : {}), context: { ...base, ...report.context } })`. Never add a `code` or `toast` key that the site did not have before.
 > - `attemptUnanswered(attemptId, t)`: `{ level: 'warn', message: t('pos_checkout.attempt_unanswered'), context: { attemptId } }`. This replaces `noteUnanswered` (`tender/use-tender-flow.ts:252-258`) at all three call sites (`:829`, `:998`, `:1190`). At `:998` and `:1190` the base context is what that site passes today, minus `attemptId`.
 > - `pressFailure(error, facts: { answered: boolean; savingProvenance: boolean; sent: boolean; liveLeg: () => boolean }, t)`. Copy the branch order and outputs of `use-tender-flow.ts:1297-1373` exactly:
 >   1. `answered` → warn, `getErrorMessage(error)`, PAYMENT_OK_STATUS_CHECK_FAILED.

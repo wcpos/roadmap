@@ -219,7 +219,7 @@ Ordered by guard value. Sizes are added lines. "Test-support" means modules unde
 - **Lines:** production ~70 added, ~80 removed.
 - **Tests:** pinned by `design-system-ownership.test.mjs`, which lints fixtures through the real core, main and components configs. Each existing case keeps its fixture and changes only the expected ruleId.
 - **New tests:**
-  - per rule × scope (core `src/screens`, core outside screens, apps/main `app/`, apps/main components, query, e2e, components off), one fixture that fails
+  - per rule × scope (core `src/screens`, core outside screens, apps/main `app/`, apps/main components, query, e2e, `packages/components`): one fixture that fails where the rule is enabled, and one that passes where it is not. Not every rule is enabled everywhere today: the gate-screen selector sits only in the `gateScreenFiles` block and core `src/screens`, the server-delete selector only in core `src/screens` and query, the e2e selectors only under `e2e/`, and `packages/components` has `no-restricted-syntax: 'off'` (`index.js:643-725`, `core/eslint.config.mjs`, `query/eslint.config.mjs`; Observed). Under Design C every named rule is off in `packages/components`, so each gets a passing fixture there. The implementer reads each cell's enabled/disabled state from base's resolved config (`eslint --print-config <file>`) and asserts the same on head.
   - a server-delete fixture under core `src/screens` that also fails the ownership rule (the case the restating existed for)
 - **Risk:** low to medium. Not a money path, but a mistake silently unenforces a rule, which is why the full matrix is required.
 - **Depends on:** nothing.
