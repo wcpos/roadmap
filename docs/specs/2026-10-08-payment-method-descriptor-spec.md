@@ -82,9 +82,10 @@ Older apps keep the mode (`OpenEnum`), show the method in the folded list with `
 ### 1.2 The `fields` block (R3)
 
 A flat list of host components, one level deep, with its own schema number. It lives on the
-descriptor beside `capabilities`, is **independent of mode** (any mode may carry it; only `gateway`
-reads it in v1; `manual` reading a reference field is a later minor with no schema change), and is
-absent, not empty, on a method that declares nothing.
+descriptor beside `capabilities`, is **independent of mode** (any mode may carry it; under contract 1.2
+only `gateway` reads it; contract 1.4, targeted at v2.2.0 and not shipped, adds a `server` leg reading
+its reader-scoped components, below; `manual` reading a reference field is a later minor with no
+schema change), and is absent, not empty, on a method that declares nothing.
 
 ```json
 "fields": {
@@ -124,6 +125,57 @@ Rules:
   another). The app lays the components out in declaration order as helpers.
 - `code` (a scan input) is a **reserved** component name for stored value and BNPL, not built.
 
+#### Reader-scoped components (contract 1.4, targeted at v2.2.0, not shipped)
+
+Approved by the desk on 2026-12-04, to be built on `next` for v2.2.0, starting with the draft Free
+PR wcpos/woocommerce-pos#2909. Nothing in this subsection, or in §2.3, is in a released build.
+Payments contract `1.3` → `1.4`; `main` stays `1.3`. `fields.schema` stays `1`. A public class
+constant `Descriptor_Builder::CONTRACT = '1.4'` replaces the `'contract' => '1.3'` literal, and the
+envelope reads it; it is the documented way for an extension to ask which contract Free speaks.
+
+A server-mode (smart reader) method may declare **reader-scoped checkboxes** in its existing
+`fields` block. Each reader item names the checkboxes it accepts. The app shows a checkbox only
+while the selected reader accepts it. It posts the values on the intent as `context.values`, the
+same shape the gateway submit uses (§2.3). The first consumer is Stripe Terminal: it declares one
+checkbox, `moto`, marks its MOTO-capable readers, and rechecks the reader's hardware itself before
+keying a MOTO charge.
+
+**A component's `scope`.** `Declared_Fields` accepts one new optional key on a component, `scope`:
+
+| `scope` | Meaning | Read by |
+|---|---|---|
+| `"payment"` (default, today's meaning) | A value for the whole payment | a `gateway` leg (unchanged) |
+| `"reader"` | A value that only some readers can honour | a `server` leg only |
+
+Rules Free enforces in the normaliser:
+
+1. **A reader-scoped component must be a `checkbox`.** Any other reader-scoped component is skipped
+   and logged, as an invalid component is today. Widening to `select` or `field` later is a
+   contract minor.
+2. **Reader-scoped components are emitted only on a method whose `capture.modes[]` includes
+   `server` and does not include `gateway`.** Otherwise they are stripped from the block and
+   logged. This is the guarantee for older apps in the compatibility table (§2.3).
+3. `scope` is written on the wire only when it is `"reader"`, so today's blocks are byte-identical.
+4. A reader-scoped checkbox normalises as today, `{component, id, label, default, prefill}`, plus
+   `scope: "reader"`. `prefill` is always `null` for it.
+5. The block keeps `schema: 1` and its `verb`. A server leg ignores `verb`.
+
+**What each reader accepts: `readers[].fields`.** A `capture.hardware.readers[]` item gains an
+optional key:
+
+```json
+{ "id": "tmr_123", "label": "Front counter S700", "status": "online", "default": true, "fields": ["moto"] }
+```
+
+- `fields` lists the ids of the reader-scoped components this reader can honour. An absent key, or
+  `[]`, means none.
+- The adapter's `list_readers()` sets it. Pro's `Reader_Curation` already passes extra item keys
+  through unchanged.
+- Free normalises it to a list of strings that name declared reader-scoped components; anything
+  else is dropped.
+- This is **availability by hardware**, not conditional visibility. A checkbox's visibility never
+  depends on another field's value, so the rule "no conditional visibility" above stands.
+
 ### 1.3 The verb (R4)
 
 `fields.verb: { kind, label }`. `kind` is `take` or `send`, a closed list; `label` is the gateway's
@@ -132,7 +184,7 @@ off`). `kind` tells the app only which moment to expect after the request (Paid 
 for `send`); it **does not decide the outcome** (§3). `cancel` and `refund` are the existing routes,
 never declared verbs.
 
-## 2. Routes (contract 1.2)
+## 2. Routes (contract 1.2; §2.3 is contract 1.4)
 
 Both routes are siblings of the payment route family, under the per-order lock, with the family's
 auth (`publish_shop_orders`) and error style.
@@ -195,6 +247,109 @@ awaiting-customer stamp, returns the order to `pos-open` through the existing tw
 flip, adds an order note, and **does not call the gateway** (Woo gateways have no cancel hook; the
 pay link stops working on a `pos-open` order as it does today). Stock follows Woo's own status hooks.
 `409 wcpos_invalid_transition` when the order holds no stamp or a counting row exists.
+
+### 2.3 Reader-scoped values on the intent (contract 1.4, targeted at v2.2.0, not shipped)
+
+Not a new route: the server leg's existing intent request carries the values of the reader-scoped
+components in §1.2. Same status as that subsection: approved by the desk on 2026-12-04, to be built
+on `next` for v2.2.0 (Free half: draft wcpos/woocommerce-pos#2909), not in a released build.
+
+**The intent request.**
+
+```json
+{ "payment": { … }, "context": { "reader": "tmr_123", "values": { "moto": true } } }
+```
+
+- `context.values` is an object of `id → boolean`, with the same key name and shape as the gateway
+  submit's `values` (§2.1).
+- The app sends it only when at least one reader-scoped component was rendered.
+- The money-command journal freezes and replays the body verbatim, so a command-log replay carries
+  the same values, and Free's fingerprint already covers `context`.
+
+**Free validates at mint, and fails closed.** In `Ledger::intent()`, before the row is written,
+only when `context.values` is present and non-empty:
+
+| Check | On failure |
+|---|---|
+| `context.values` is an object | 400 `rest_invalid_param` |
+| the method's resolved capture mode for this leg is `server` | 400 `wcpos_invalid_field_values` |
+| every key is the id of a reader-scoped component the descriptor declares | 400 `wcpos_invalid_field_values` |
+| every value is a boolean | 400 `wcpos_invalid_field_values` |
+| `context.reader` is present (no default-reader fallback when values are sent) | 400 `wcpos_invalid_field_values` |
+| that reader is in the descriptor's `hardware.readers[]` and lists every **true** key in its `fields` | 400 `wcpos_invalid_field_values` |
+
+MOTO changes who carries the fraud liability, and what the card is charged. A cashier must never
+believe a charge was keyed as MOTO when it was not, so an invalid value is refused, never dropped.
+
+**The row key `field_values`.**
+
+- **Mint.** On a valid request, the minted row gets a top-level `field_values: { "moto": true }`
+  holding the validated values whose value is `true`. `false` entries are dropped, because an
+  unticked checkbox is the same as no value. With no true value, the key is **absent**, so every
+  existing row and every route answer stays as it is today.
+- **Server-owned, following the `tips_declared` pattern** (wcpos/woocommerce-pos#2904, main
+  `1703d45a`; it reaches `next` with the main→next sync):
+  - a constant `Ledger::FIELD_VALUES_KEY = 'field_values'`;
+  - stamped only at the intent mint (`record` legs never carry it);
+  - stripped from a client-created order;
+  - restored from storage in `keep_server_fields()` on a client order push.
+  - This is needed because the app's `mergeAnsweredRow` keeps only the winning side's row. Without
+    the restore, an app push could drop the key.
+- **Not in `provider_refs`.** `Ledger::is_unanswered()` treats any `provider_refs` key other than
+  `reader` as "the provider answered". A flag there would switch off the sweeper's re-dispatch of a
+  lost create.
+- **Handlers cannot write it.** `apply_transition`'s field list stays as it is, so a handler result
+  can neither set nor clear `field_values`.
+
+**Replays read the row, never the request.**
+
+| Path | What the adapter sees |
+|---|---|
+| First create | the minted row, with `field_values` |
+| Ledger resume (new `command_id`, same row, still pending) | the **stored** row. For `context.values` on the resume, see the rule below. |
+| Command-log replay (same `command_id`) | the fingerprint guarantees the same body |
+| Sweeper re-dispatch | the stored row with a synthetic context |
+| Pro void recovery | the stored row |
+
+**A resume never silently changes, or silently ignores, the values.**
+
+- A resume request **without** `context.values` (absent or `{}`) leaves the stored `field_values`
+  in force.
+- A resume request **with** `context.values` has its true entries compared with the stored
+  `field_values`; an absent stored key compares as `{}`.
+  - If they are equal, the resume goes on.
+  - If they differ, it is refused with 409 `wcpos_field_values_conflict`, and the row is untouched.
+  - Otherwise a cashier who unticked the box and retried would get a MOTO charge they believe is
+    card-present: the case the fail-closed validation exists to prevent.
+- The app matches this:
+  - a resumed leg sends no `values`;
+  - it shows the stored state as a read-only marker ("Keyed in on the reader");
+  - changing it means voiding the leg and starting a new one.
+
+**A resume on another reader.** A resume whose `context.reader` differs from
+`provider_refs.reader` on a row that carries `field_values` is refused with 409
+`wcpos_reader_conflict`. Otherwise a MOTO flag validated for reader A could be keyed on reader B.
+
+**Compatibility.** The change is additive. It lands on `next` for v2.2.0 and bumps the payments
+contract minor. **No pairing turns a card-present sale into a MOTO sale, or a MOTO sale into a
+silent card-present one, without the cashier seeing it.** Stripe Terminal declares `moto` and marks
+readers only when its `enable_moto` setting is `yes` and Free's `Descriptor_Builder::CONTRACT` is
+defined and ≥ `1.4`; its method's modes are `server` and/or `device`, never `gateway`.
+
+| App | Free | Pro | Stripe | Result |
+|---|---|---|---|---|
+| old (1.3) | new (1.4) | any | new | An old app reads `fields` only when `capture.mode === 'gateway'`. Rule 2 (§1.2) keeps reader-scoped components off any method with a gateway mode, so it never renders them. It ignores `readers[].fields` and never sends `values`. **Normal card-present sale.** |
+| new | old (1.3) | any | new | Free has no `Descriptor_Builder::CONTRACT`, so Stripe declares nothing and marks no reader. The store also reports `1.3`, so the app renders nothing. **Card-present.** |
+| old | old (1.3) | any | new, on a method that also has a `gateway` mode | Stripe declares nothing on an old Free. Without that guard, an old Free would drop `scope`, and an old app would draw MOTO as an ordinary checkbox on the gateway leg. Stripe's method has no gateway mode today, but the guard holds whatever modes a store's filter adds. **Card-present.** |
+| new | new | old | new | Pro passes the stored row whole, so the flow works. The interface docblock is the only Pro change. |
+| new | new | any | old | Nothing is declared or marked, so nothing renders. **Card-present.** |
+| new | new | new | new, MOTO off | Nothing is declared. **Card-present.** |
+| hand-crafted request | new | any | any | The validation above refuses any value not declared and accepted by that reader. Stripe rechecks the hardware. |
+
+- **`fields.schema` stays `1`.** No new component type is added. `scope` is a key that an older
+  app, which never reads these blocks, would not see anyway, and an app that knows schema 1 is not
+  to disable a gateway method because a server method changed.
+- **Removal.** Nothing is removed or renamed, so there is no deprecation.
 
 ## 3. Outcomes and the ledger
 
