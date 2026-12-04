@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Architecture review: WCPOS, all repos</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose", flowchart: { useMaxWidth: true } });
+</script>
+<style>
+  .deep { background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; }
+  .box { border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 8px; background: #fff; }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .leak { border-color: #dc2626; color: #b91c1c; background: #fef2f2; }
+  .seam { border-top: 2px dashed #64748b; }
+  .faded { opacity: .45; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .ba { grid-template-columns: 1fr; } }
+  .pane { border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; padding: 14px; min-height: 230px; }
+  .pane h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #64748b; margin-bottom: 10px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .arrow { text-align: center; color: #64748b; font-size: 14px; line-height: 1.6; }
+  article { scroll-margin-top: 16px; }
+</style>
+</head>
+<body class="bg-stone-50 text-slate-900 font-sans">
+<main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+
+<header class="space-y-4">
+  <p class="lbl text-slate-500">4 December 2026 · read from origin/main of 13 repos · nothing built or run</p>
+  <h1 class="font-serif text-4xl">Architecture review: WCPOS, all repos</h1>
+  <p class="text-sm text-slate-600">monorepo <code>42d02259b</code> · Free <code>bb7edbdc</code> · Pro <code>ac8d8f0</code> · electron <code>fb4bb5f</code> · eight terminal extensions + template</p>
+  <div class="flex flex-wrap gap-4 text-xs items-center">
+    <span class="box">module</span>
+    <span class="box deep">deep module</span>
+    <span class="box leak">leak / hand-kept copy</span>
+    <span class="inline-block w-12 seam"></span><span>seam</span>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Worth exploring</span>
+    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Speculative</span>
+  </div>
+</header>
+
+<!-- ============ THE PLAN ============ -->
+<section id="plan" class="space-y-4">
+  <h2 class="font-serif text-2xl">The plan, in five phases</h2>
+  <div class="grid md:grid-cols-5 gap-3 text-sm">
+    <div class="pane !min-h-0"><h4>0 · Drift bugs</h4>Fix the live mismatches the review found. Small, one PR each. <a class="underline" href="#bugs">List</a></div>
+    <div class="pane !min-h-0"><h4>1 · Guard the seams</h4>Cheap, low risk. Stops the "same fix in N repos" pattern. <a class="underline" href="#c1">1</a> <a class="underline" href="#c2">2</a> <a class="underline" href="#c3">3</a> <a class="underline" href="#c4">4</a></div>
+    <div class="pane !min-h-0"><h4>2 · Money read side</h4>One home each for outcome wording, ledger reads, fresh reads, register state. <a class="underline" href="#c5">5</a> <a class="underline" href="#c6">6</a> <a class="underline" href="#c7">7</a> <a class="underline" href="#c8">8</a> <a class="underline" href="#c9">9</a></div>
+    <div class="pane !min-h-0"><h4>3 · The big seams</h4>Multi-PR, high risk, each needs its own map. <a class="underline" href="#c10">10</a> <a class="underline" href="#c11">11</a> <a class="underline" href="#c12">12</a> <a class="underline" href="#c13">13</a></div>
+    <div class="pane !min-h-0"><h4>4 · UI library</h4>Finish the shared modules that stop short. <a class="underline" href="#c14">14</a> <a class="underline" href="#c15">15</a></div>
+  </div>
+  <p class="text-sm text-slate-600">Every item is sliced to the 600-line PR limit. Phase 3 items are several PRs each. Sizes: S ≈ one PR, M ≈ 2–4, L ≈ 5+.</p>
+</section>
+
+<!-- ============ BUGS ============ -->
+<section id="bugs" class="space-y-3">
+  <h2 class="font-serif text-2xl">Phase 0 · Drift bugs found at the seams</h2>
+  <div class="rounded-lg border border-red-200 bg-white overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-red-50 text-left lbl text-red-800"><tr><th class="p-2">What</th><th class="p-2">Where</th><th class="p-2">Checked</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      <tr><td class="p-2">Pro's copied page-cache exclusion still names <code>wcpos-login</code>; Free moved to <code>wcpos-auth</code> and matches on path</td><td class="p-2 font-mono text-xs">pro/woocommerce-pos-pro.php:370 vs free/woocommerce-pos.php:208</td><td class="p-2">Confirmed in code</td></tr>
+      <tr><td class="p-2">Electron main-process masking lacks the app's <code>%2540</code> and non-breaking-space patterns</td><td class="p-2 font-mono text-xs">electron/src/main/pii-redact.ts vs monorepo/packages/utils/src/logger/redact.ts:75-77</td><td class="p-2">Confirmed in code</td></tr>
+      <tr><td class="p-2">Electron does not run the app's rxdb-premium open-write-count patch</td><td class="p-2 font-mono text-xs">electron/package.json:41 vs monorepo/package.json:36</td><td class="p-2">Absence confirmed; effect inferred</td></tr>
+      <tr><td class="p-2">App thermal parser has no upper bound on feed lines; Free caps at 50</td><td class="p-2 font-mono text-xs">monorepo/packages/receipt-renderer/src/parse-xml.ts:145</td><td class="p-2">Parser read; printer not run</td></tr>
+      <tr><td class="p-2">Manual review-gate dispatch lacks the <code>fromJSON</code> fix</td><td class="p-2 font-mono text-xs">stripe, payarc, windcave: .github/workflows/review-gate.yml:26</td><td class="p-2">Confirmed in code</td></tr>
+      <tr><td class="p-2">Extension template CI checks out Pro <code>next</code>; its adoption has no lock retry</td><td class="p-2 font-mono text-xs">terminal-extension-template/.github/workflows/test.yml:33</td><td class="p-2">Confirmed in code</td></tr>
+      <tr><td class="p-2">SumUp, Square, PayArc still call the deprecated <code>woocommerce_pos_request()</code>; Free's removal note omits them</td><td class="p-2 font-mono text-xs">free/includes/wcpos-functions.php:625</td><td class="p-2">Reported by two reviewers</td></tr>
+      <tr><td class="p-2">SumUp adoption re-reads with plain <code>wc_get_order()</code> before completing (the stripe#132 shape)</td><td class="p-2 font-mono text-xs">sumup/includes/Legacy_Adoption.php:330</td><td class="p-2">Inferred, not reproduced</td></tr>
+      <tr><td class="p-2">Order writer has two "reopen" rules that disagree</td><td class="p-2 font-mono text-xs">free/includes/API/V2/Writers/Order_Writer.php:725 vs :951</td><td class="p-2">Inferred, not reproduced</td></tr>
+      <tr><td class="p-2">Print counter re-reads under its lock without skipping the order cache</td><td class="p-2 font-mono text-xs">free/includes/Services/Receipt_Print_Counter.php:99</td><td class="p-2">Code confirmed; effect inferred</td></tr>
+      <tr><td class="p-2">Four extensions do not declare HPOS compatibility</td><td class="p-2 font-mono text-xs">stripe, sumup, mollie, mercadopago main files</td><td class="p-2">Reported, effect inferred</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="candidates" class="space-y-10">
+<h2 class="font-serif text-2xl">Phase 1 · Guard the seams</h2>
+
+<!-- 1 -->
+<article id="c1" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">1. One home for CI workflows</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">cross-repo · S–M · low risk</span></div>
+  <p class="font-mono text-sm text-slate-600">*/.github/workflows/{release,test,update-translations,push-js-strings,update-test-matrix,dependency-review,add-to-roadmap}.yml · wcpos/.github · monorepo/scripts/ci-workflows.test.mjs</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="grid4 text-center lbl">
+        <div class="box leak">free<br>release.yml</div><div class="box leak">pro<br>release.yml</div><div class="box leak">stripe<br>release.yml</div><div class="box leak">sumup<br>…×9</div>
+        <div class="box leak">test.yml</div><div class="box leak">test.yml</div><div class="box leak">test.yml</div><div class="box leak">test.yml</div>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">"Check out Pro main, not next" landed 7 times. Review-gate pin bumps: 55 commits in 5 repos in three weeks. Monorepo: 70 inline shell blocks tested as YAML text by a 4,606-line test.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep text-center lbl py-5">wcpos/.github reusable workflows<br><span class="faded">release · test · translations · matrix</span></div>
+      <div class="arrow">▲ ▲ ▲ ▲</div>
+      <div class="grid4 text-center lbl"><div class="box">free</div><div class="box">pro</div><div class="box">8 extensions</div><div class="box">electron</div></div>
+      <p class="text-xs text-slate-500 mt-3">Monorepo shell steps move to <code>.github/scripts/*.sh</code>, tested directly.</p></div>
+  </div>
+  <p><b>Problem.</b> Only review-gate and dependabot use the shared repo; everything else is forked per repo and drifts.</p>
+  <p><b>Solution.</b> Move the forked workflows behind reusable ones; callers shrink to a few lines.</p>
+  <ul class="list-disc pl-5 text-sm"><li>locality: one fix, every repo</li><li>callers stop drifting</li><li>tests hit scripts, not YAML text</li></ul>
+</article>
+
+<!-- 2 -->
+<article id="c2" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">2. Electron's mirrored files and IPC channels</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">electron + monorepo · S then M · medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">electron/scripts/check-monorepo-drift.sh · electron/src/ipc-channels.ts · src/preload.ts · src/main/ipc.ts · src/index.ts:27-40 · monorepo/packages/printer/src/ipc/channels.cts</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <pre class="mermaid">
+flowchart LR
+  subgraph monorepo
+    R[redact.ts]:::src
+    C[channels.cts]:::src
+    P[rxdb patches x2]:::src
+  end
+  subgraph electron
+    R2[pii-redact.ts]:::leak
+    C2[ipc-channels.ts]:::leak
+    P2[rxdb patch x1]:::leak
+    H[22 handlers, 3 styles]:::leak
+  end
+  R -. "keep in sync" .-> R2
+  C -. drifted .-> C2
+  P -. one missing .-> P2
+  classDef leak stroke:#dc2626,stroke-width:2px,fill:#fef2f2;
+  classDef src fill:#fff;
+      </pre></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-4">mirror manifest<br><span class="faded">each pair: exact · subset · deliberately different — checked in CI</span></div>
+      <div class="arrow">│</div>
+      <div class="box deep lbl text-center py-4">channel declaration<br><span class="faded">kind · payload check · sender policy</span></div>
+      <div class="grid2 mt-2 lbl text-center"><div class="box">preload allowlist (derived)</div><div class="box">main registration (derived)</div></div></div>
+  </div>
+  <p><b>Problem.</b> Eight files are hand-copied between the repos; the drift check covers two. Handlers register three ways, proven consistent by regex over source text.</p>
+  <p><b>Solution.</b> A checked manifest of mirrored pairs first (S). Then one declaration per channel that the allowlist and the registration both read (M). Keeps the deliberate in-repo registry from the 1.10.1 outage.</p>
+  <ul class="list-disc pl-5 text-sm"><li>drift fails CI, not production</li><li>interface shrinks to one declaration</li><li>35 test files share one fake</li></ul>
+</article>
+
+<!-- 3 -->
+<article id="c3" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">3. Single-source the contracts the app and plugin share</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo + Free + Pro · M each · low–medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">monorepo/packages/sync-core/contracts/write-contract · free/tests/includes/Sync/write-contract · free/includes/Payments/Contract/{Sale_State,Ledger}.php · monorepo/packages/order-math · free+pro Abstracts/Store.php · pro/packages/store-edit/src/types.ts · monorepo/packages/receipt-renderer</p>
+  <div class="ba">
+    <div class="pane"><h4>Before · the same fact, kept by hand</h4>
+      <table class="w-full text-xs"><tbody class="divide-y divide-slate-100">
+        <tr><td class="py-1">Write contract + fixtures</td><td class="text-red-700">2 copies, drifted both ways</td></tr>
+        <tr><td class="py-1">Money oracle</td><td class="text-red-700">app only; Free never runs it</td></tr>
+        <tr><td class="py-1">Order status sets</td><td class="text-red-700">4 PHP lists, 4 TS lists</td></tr>
+        <tr><td class="py-1">Payments contract version, kinds, capture modes</td><td class="text-red-700">once in PHP, once in TS</td></tr>
+        <tr><td class="py-1">Store fields</td><td class="text-red-700">~6 places, 3 repos, 5 exact-match tests</td></tr>
+        <tr><td class="py-1">Thermal bounds</td><td class="text-red-700">3 parsers; app has no cap</td></tr>
+      </tbody></table>
+      <p class="text-xs text-slate-500 mt-2">86 "keep in step" comments point across a seam.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-4">one source per contract<br><span class="faded">PHP exports schema · generated TS · shared golden vectors</span></div>
+      <div class="arrow">▼ &nbsp; ▼ &nbsp; ▼</div>
+      <div class="grid3 lbl text-center"><div class="box">app types + RxDB lists</div><div class="box">Free + Pro tests</div><div class="box">store-edit types</div></div>
+      <p class="text-xs text-slate-500 mt-3">The pattern already exists: Free generates its receipt schema from PHP. Nothing consumes it across the seam.</p></div>
+  </div>
+  <p><b>Problem.</b> Each side restates the other's facts. Payments commits landed in two or more repos in 10 of the last 13 weeks.</p>
+  <p><b>Solution.</b> In order: one write-contract copy with a hash check; Free runs the money oracle; a generated payments vocabulary; a generated Store field list; shared thermal vectors.</p>
+  <ul class="list-disc pl-5 text-sm"><li>a new field: one edit</li><li>mismatch fails a test</li><li>comments stop being the guard</li></ul>
+</article>
+
+<!-- 4 -->
+<article id="c4" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">4. Delete what only unreleased builds needed</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">Free + Pro · M · low risk · needs your word</span></div>
+  <p class="font-mono text-sm text-slate-600">free/includes/Activator.php:240-1016 · Services/Legacy_Tables.php · Closure_Store.php:471-510 · Cash_Movement_Store.php · Register_Store.php:323-390 · pro/includes/Registers.php:393 · pro guards for an older bundled Free</p>
+  <div class="ba">
+    <div class="pane"><h4>Before · Activator.php</h4>
+      <div class="space-y-1 lbl">
+        <div class="box" style="height:34px">schema 3, 6 · 1.x installs</div>
+        <div class="box leak" style="height:150px">schema 7–14 folds · ~640 lines<br>dev builds of next only<br>36 tests · 38 commits in 90 days</div>
+      </div></div>
+    <div class="pane"><h4>After</h4>
+      <div class="space-y-1 lbl">
+        <div class="box" style="height:34px">schema 3, 6 · 1.x installs</div>
+        <div class="box" style="height:34px">install at schema 14</div>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">Every tag from 2.0.0-beta.1 ships schema 14; 1.11.10 is at 5 with none of these tables. On a released upgrade, steps 7–14 do nothing.</p></div>
+  </div>
+  <p><b>Problem.</b> The most-fixed file in Free is mostly migration code no released site runs.</p>
+  <p><b>Solution.</b> Remove the folds, the legacy read paths in three stores and their tests; Pro's one caller goes first. Same pass: Pro's dead guards for an older Free, its unused <code>packages/eslint</code>, test doubles shipped in <code>includes/</code>.</p>
+  <div class="rounded bg-amber-50 border border-amber-200 p-3 text-sm">This removes code paths, so it is your decision, not a consequence of the review. Any dev site still below schema 14 would need a fresh install.</div>
+</article>
+
+<h2 class="font-serif text-2xl pt-6">Phase 2 · Money read side</h2>
+
+<!-- 5 -->
+<article id="c5" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">5. Money outcome → what the cashier hears</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo · M · medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">packages/core/src/screens/main/pos/checkout/tender/use-tender-flow.ts:812,1292,1698 · payments/use-record-manual-payment.ts:164 · hooks/use-checkout-session.ts:90 · orders/refund/refund-failure.ts:70</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="grid2 lbl text-center">
+        <div class="box leak">tender press<br>own "lost" rule</div><div class="box leak">tender retry</div>
+        <div class="box leak">void</div><div class="box leak">manual payment</div>
+        <div class="box leak">checkout classifier</div><div class="box leak">refund classifier</div>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">Each asks: sent? answered? refused? Each picks level, code, wording. 27 of 134 checkout fixes in 60 days were outcome wording or codes.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="grid3 lbl text-center faded"><div class="box">tender</div><div class="box">void</div><div class="box">refund</div></div>
+      <div class="arrow">▼ error + phase</div>
+      <div class="box deep lbl text-center py-6">money attempt outcome<br><span class="faded">level · code · title</span></div></div>
+  </div>
+  <p><b>Problem.</b> The triage rule has no home; deleting any copy moves it to the next caller.</p>
+  <p><b>Solution.</b> One module owns outcome → level, code and title for checkout, tender, void and refund.</p>
+  <ul class="list-disc pl-5 text-sm"><li>locality: wording fixed once</li><li>one table test replaces six</li><li>unblocks candidate 10</li></ul>
+</article>
+
+<!-- 6 -->
+<article id="c6" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">6. One read module for an order's payments</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo · M · low risk</span></div>
+  <p class="font-mono text-sm text-slate-600">@wcpos/order-math readLedger / effectiveRows / derive · 52 call sites in 36 files · e.g. checkout/payments/use-record-manual-payment.ts:101-117</p>
+  <div class="ba">
+    <div class="pane"><h4>Before · every reader</h4>
+      <div class="space-y-1 lbl">
+        <div class="box">readLedger(order meta)</div><div class="box">effectiveRows(…)</div><div class="box leak">own status predicate</div><div class="box">derive(…)</div>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">× 36 files. Tender correction needed fixes in ~12 of them.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box lbl text-center" style="height:36px">"what did this order's payments come to?"</div>
+      <div class="box deep lbl text-center mt-1" style="height:150px;display:flex;align-items:center;justify-content:center">effective legs · totals per method<br>paid · balance · change</div></div>
+  </div>
+  <p><b>Problem.</b> How the ledger is stored and which rows count leaks to every reader.</p>
+  <p><b>Solution.</b> Readers ask one module; the four-step recipe becomes its implementation.</p>
+  <ul class="list-disc pl-5 text-sm"><li>leverage: 36 callers, one interface</li><li>status rule lives once</li></ul>
+</article>
+
+<!-- 7 -->
+<article id="c7" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">7. Decide a money verdict once</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo · S–M · medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">packages/sync-engine/src/write-path/store-calculated-coupons.ts:65 · packages/core/…/order-money-divergence/expected-divergence.ts:25 · apps/main/lib/sync-log-observer.ts</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="box lbl text-center">sync engine classifies at the ack</div><div class="arrow">▼ event fields</div>
+      <div class="box leak lbl text-center">core re-classifies with its own rule</div>
+      <p class="text-xs text-slate-500 mt-3">Three money-string parsers. The coupon-type list arrives two ways. Same shape in logging: the engine dedupes severity, a 1,178-line observer re-decides it.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-5">engine emits the final verdict</div><div class="arrow">▼</div>
+      <div class="box lbl text-center">core shows it</div></div>
+  </div>
+  <p><b>Problem.</b> Two modules answer "is this divergence expected?" and can disagree.</p>
+  <p><b>Solution.</b> The engine's comparison is the verdict; core only renders. Apply the same to sync events → log rows.</p>
+  <ul class="list-disc pl-5 text-sm"><li>delete one classifier, two parsers</li><li>bugs concentrate in the engine</li></ul>
+</article>
+
+<!-- 8 -->
+<article id="c8" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">8. The register: one state, one binding</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo · M · medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">core/src/services/register-session/use-register-session.ts:142-305 · screens/main/pos/cart/index.tsx:95-150 · register-panel.tsx:89 · query/src/register-session/register-document.ts:72,298 · apps/main/app/(app)/_layout.tsx:86-96</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="box lbl text-center">session hook returns ~25 flags</div><div class="arrow">▼</div>
+      <div class="grid4 lbl text-center"><div class="box leak">cart</div><div class="box leak">panel</div><div class="box leak">count</div><div class="box leak">sheet</div></div>
+      <p class="text-xs text-slate-500 mt-2">Cart and panel combine the flags differently. 49 fix commits in 60 days.</p>
+      <div class="box leak lbl text-center mt-2">order stamped from "last read" module global</div>
+      <p class="text-xs text-slate-500 mt-1">Correct only if a read ran first for this store (#3569). ~30 module-level setters in the data packages.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-6">register state<br><span class="faded">gate · picker · closed · counting here/elsewhere · refused close · unreachable<br>+ what is allowed</span></div>
+      <div class="arrow">▼ render</div>
+      <div class="grid4 lbl text-center faded"><div class="box">cart</div><div class="box">panel</div><div class="box">count</div><div class="box">sheet</div></div>
+      <div class="box deep lbl text-center mt-3">store session hands out its register binding</div></div>
+  </div>
+  <p><b>Problem.</b> Screens rebuild "which pane shows" from flags; order writes trust a global that nothing keeps current.</p>
+  <p><b>Solution.</b> The session module returns one derived state. The store session owns the binding and the facts now pushed in by setters.</p>
+  <ul class="list-disc pl-5 text-sm"><li>one state table to test</li><li>ordering stops being caller knowledge</li></ul>
+  <div class="rounded bg-amber-50 border border-amber-200 p-3 text-sm">Related, for the permissions lane on <code>next</code>: a missing <code>capabilities</code> value reads as "allowed" in reports and cash management and "denied" in the gate card and recount sheet.</div>
+</article>
+
+<!-- 9 -->
+<article id="c9" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">9. "Read this order fresh, under a lock" in Free</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">Free, then Pro + extensions · S–M · medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">free/includes/Payments/Contract/Ledger.php:2918 · Completion_Stamp.php:309 · Gateway_Submission.php:520 · Attempts.php:260 · Command_Log.php:123 · Services/Session_Figures.php:635 · Fiscal_Record_Writers.php ×7 · six hand-written GET_LOCK sites</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="grid3 lbl text-center">
+        <div class="box leak">Ledger::fresh</div><div class="box leak">Stamp</div><div class="box leak">Submission</div>
+        <div class="box leak">Attempts</div><div class="box leak">Command log</div><div class="box leak">Figures</div>
+        <div class="box leak">Fiscal ×7</div><div class="box leak">Pro ×13</div><div class="box leak">4 extensions</div>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">Each bypasses a different set of caches. Fix #2739 touched 8 files and still missed copies. The HPOS double-completion fix landed in four extensions, not five.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-8">fresh locked order read<br><span class="faded">all caches · lock ordering · older-MySQL rule</span></div>
+      <div class="arrow">▲ ▲ ▲</div>
+      <div class="grid3 lbl text-center"><div class="box">Free</div><div class="box">Pro</div><div class="box">extensions</div></div></div>
+  </div>
+  <p><b>Problem.</b> A correctness rule on the money path is copied about 30 times across three kinds of repo.</p>
+  <p><b>Solution.</b> One module in Free owns the forced read and the lock; every caller asks it.</p>
+  <ul class="list-disc pl-5 text-sm"><li>locality: cache bugs fixed once</li><li>delete four extension locks</li></ul>
+</article>
+
+<h2 class="font-serif text-2xl pt-6">Phase 3 · The big seams</h2>
+
+<!-- 10 -->
+<article id="c10" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">10. The tender press: capture modes as adapters</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo · L · high risk · after 5 and 6</span></div>
+  <p class="font-mono text-sm text-slate-600">checkout/tender/use-tender-flow.ts (1,914 lines; runPress :861-1421, 44 deps) · tender-pane.tsx (1,200) · packages/query/src/commands/money-command.ts:624 · use-tender-flow.test.tsx (6,636 lines, 33 mocks)</p>
+  <div class="ba">
+    <div class="pane"><h4>Before · one 560-line callback</h4>
+      <div class="box leak lbl" style="height:170px">
+        <div class="grid2 text-center mt-1"><div class="box">zero balance</div><div class="box">device</div><div class="box">server</div><div class="box">gateway</div><div class="box">manual</div><div class="box">rounding fee</div></div>
+        <p class="text-center mt-2">+ journal, defer, settle, mirror, attention — wired by the caller</p></div>
+      <p class="text-xs text-slate-500 mt-2">30 fix commits on this file in 60 days. Most-fixed file in the app.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box lbl text-center">hook orchestrates</div>
+      <div class="seam my-3"></div>
+      <div class="grid3 lbl text-center"><div class="box deep">device</div><div class="box deep">server</div><div class="box deep">gateway</div><div class="box deep">manual</div><div class="box deep">zero balance</div></div>
+      <div class="box deep lbl text-center mt-3">record · void · correct: one command each, owning the whole write</div></div>
+  </div>
+  <p><b>Problem.</b> Five capture modes branch inline; the data-side command is shallow, so the screen does the write's bookkeeping.</p>
+  <p><b>Solution.</b> Five adapters behind one "start this leg" seam — five adapters make it a real seam. Each money command does the whole write, as ADR 0033 already says.</p>
+  <ul class="list-disc pl-5 text-sm"><li>tests per adapter, not 33 mocks</li><li>core stops importing engine internals</li></ul>
+</article>
+
+<!-- 11 -->
+<article id="c11" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">11. Free ↔ Pro: one bootstrap, one upgrade runner, refunds allocated in Free</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">Free + Pro · M + M + L · high risk</span></div>
+  <p class="font-mono text-sm text-slate-600">pro/woocommerce-pos-pro.php:57-397 vs free/woocommerce-pos.php:99-243 · pro/includes/Activator.php:114-288 vs free/includes/Activator.php:1106-1225 · pro/includes/Payments/Refund_Processor.php:260-430 · OrderPay/Order_Pay_Gateway.php:136-179 · Server/Status_Map.php · pro/includes/Registers.php:563-680</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <pre class="mermaid">
+flowchart TB
+  FB[Free bootstrap]:::n
+  PB[Pro copy of bootstrap]:::leak
+  FU[Free upgrade runner]:::n
+  PU[Pro upgrade runner]:::leak
+  FL[Free Ledger rows]:::n
+  PR[Pro: 2 refund allocators]:::leak
+  FB -. mirrored by hand .-> PB
+  FU -. different lock, hook, catch .-> PU
+  FL -. raw array keys, 10 files .-> PR
+  classDef leak stroke:#dc2626,stroke-width:2px,fill:#fef2f2;
+  classDef n fill:#fff;
+      </pre></div>
+    <div class="pane"><h4>After</h4>
+      <div class="space-y-2 lbl text-center">
+        <div class="box deep py-3">Free bootstrap — Pro calls it</div>
+        <div class="box deep py-3">Free upgrade runner — Pro registers its update files</div>
+        <div class="box deep py-3">Free Ledger: "allocate this refund" · "fresh locked read"</div>
+        <div class="seam"></div>
+        <div class="box">Pro adapters call providers only</div>
+      </div></div>
+  </div>
+  <p><b>Problem.</b> Pro restates Free's bootstrap, upgrade runner and ledger rules; each Free change needs a mirror fix. Only one of Pro's two refund allocators uses effective rows.</p>
+  <p><b>Solution.</b> Three separate slices: shared bootstrap, shared runner, refund allocation behind Free's Ledger. Also let Free's register hooks refuse a move, so Pro stops intercepting routes by string.</p>
+  <ul class="list-disc pl-5 text-sm"><li>mirror fixes disappear</li><li>refund policy tested in one place</li><li>Pro reads no raw row keys</li></ul>
+</article>
+
+<!-- 12 -->
+<article id="c12" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">12. Terminal extensions: the host owns what all five re-implement</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">Pro + 8 extensions + template · M each · medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">stripe OrderCompletion.php · mollie, payarc PaymentReconciler.php · square Services/OrderMeta.php, OrderLock.php · sumup AjaxHandler.php:383 · */includes/Legacy_Adoption.php · Refund_Reask.php · Pos_Reader_Settings.php · template create-extension.sh</p>
+  <div class="ba">
+    <div class="pane"><h4>Before · per extension</h4>
+      <table class="w-full text-xs"><tbody class="divide-y divide-slate-100">
+        <tr><td class="py-1">Order completion + own lock + reload</td><td class="text-red-700">5 repos, 4 locks</td></tr>
+        <tr><td class="py-1">Legacy adoption driver</td><td class="text-red-700">7 repos, 1,880 lines, 3 paging schemes</td></tr>
+        <tr><td class="py-1">Unanswered-refund re-send</td><td class="text-red-700">4 repos, 4 retry schedules</td></tr>
+        <tr><td class="py-1">Reader settings mirror</td><td class="text-red-700">3 repos write Free's raw option</td></tr>
+        <tr><td class="py-1">Logger</td><td class="text-red-700">6 repos; 3 do not redact</td></tr>
+        <tr><td class="py-1">Bootstrap + Pro gate</td><td class="text-red-700">8 repos; template never syncs</td></tr>
+      </tbody></table>
+      <p class="text-xs text-slate-500 mt-2">No two PHP files are byte-identical: the concept is rewritten each time, so a sync script alone will not fix it.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-5">Pro (and Free's contract)<br><span class="faded">complete once from a provider result · adoption pass · refund retry schedule · reader-curation writer · redactor</span></div>
+      <div class="seam my-3"></div>
+      <div class="grid4 lbl text-center"><div class="box">stripe</div><div class="box">sumup</div><div class="box">mollie</div><div class="box">square</div><div class="box">payarc</div><div class="box">mercado</div><div class="box">windcave</div><div class="box">paypal</div></div>
+      <p class="text-xs text-slate-500 mt-2">Eight adapters: the seam is real. Mercado Pago (649 lines) and Windcave already show the target size.</p></div>
+  </div>
+  <p><b>Problem.</b> The shared behaviour around a good seam lives in each adapter, so fixes reach some siblings and not others.</p>
+  <p><b>Solution.</b> Move each shared step behind the host; extensions supply only the provider result. The adoption driver is one-off upgrade code — weigh moving it against waiting out the 1.x window.</p>
+  <ul class="list-disc pl-5 text-sm"><li>leverage: one fix, eight providers</li><li>older extensions shrink toward 1,500 lines</li></ul>
+</article>
+
+<!-- 13 -->
+<article id="c13" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">13. Fiscal records: one "write now or later" path</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">Free · M–L · high risk · sequence with the v2.1.0 fiscal build</span></div>
+  <p class="font-mono text-sm text-slate-600">free/includes/Services/Fiscal_Record_Writers.php (1,448 lines): retry :52-58, :847, :1106, :1171 · parking :929-997, :1268 · sweep recovery :266, :1302</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="grid4 lbl text-center">
+        <div class="box leak">sale<br>lock·write·retry·park·recover</div><div class="box leak">refund<br>lock·write·retry·park·recover</div><div class="box leak">reallocation<br>…</div><div class="box leak">correction<br>…</div>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">36 of 54 commits are fixes. Other outboxes show the same shape: the app has four (mutations, register session, receipt email, money journal).</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="grid4 lbl text-center faded"><div class="box">sale doc</div><div class="box">refund doc</div><div class="box">realloc doc</div><div class="box">correction doc</div></div>
+      <div class="arrow">▼</div>
+      <div class="box deep lbl text-center py-6">deferred fiscal write<br><span class="faded">lock · retry · park · sweep</span></div></div>
+  </div>
+  <p><b>Problem.</b> Each record type hand-builds the same durability sequence.</p>
+  <p><b>Solution.</b> One module owns the sequence; each record type supplies its document.</p>
+  <div class="rounded bg-amber-50 border border-amber-200 p-3 text-sm">The Mac mini is building fiscal v2.1.0 on <code>next</code>. This touches the same file, so it should ride that work or follow it, not run beside it.</div>
+</article>
+
+<h2 class="font-serif text-2xl pt-6">Phase 4 · UI library</h2>
+
+<!-- 14 -->
+<article id="c14" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">14. The overlay owns picker sizing; one field frame for forms</h3>
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">monorepo components · M + M · low–medium risk</span></div>
+  <p class="font-mono text-sm text-slate-600">packages/components/src/lib/overlay/index.tsx:761-827 · select/index.tsx · combobox/combobox.tsx · tree-combobox/tree-combobox.tsx · lib/native-popover-sizing.ts · form/{input,switch,textarea,checkbox,select,segmented-control,tree-combobox,option-control}.tsx</p>
+  <div class="ba">
+    <div class="pane"><h4>Before</h4>
+      <div class="grid3 lbl text-center"><div class="box leak">select<br>own width + height</div><div class="box leak">combobox<br>own width + height</div><div class="box leak">tree combobox<br>own width + height</div></div>
+      <p class="text-xs text-slate-500 mt-2">Sheet cap is 70% in one place, 92% in another. Same native width bug fixed twice (#3804, #3827). 14 platform checks in the pickers.</p>
+      <div class="grid4 lbl text-center mt-3"><div class="box leak">input</div><div class="box leak">switch</div><div class="box leak">select</div><div class="box leak">…×8</div></div>
+      <p class="text-xs text-slate-500 mt-2">Each wrapper repeats item → label + press → control → description → message.</p></div>
+    <div class="pane"><h4>After</h4>
+      <div class="box deep lbl text-center py-4">anchored overlay<br><span class="faded">trigger width · list height · sheet cap</span></div>
+      <div class="grid3 lbl text-center mt-2 faded"><div class="box">select</div><div class="box">combobox</div><div class="box">tree</div></div>
+      <div class="box deep lbl text-center py-4 mt-4">field frame<br><span class="faded">label press · aria · description · message</span></div></div>
+  </div>
+  <p><b>Problem.</b> Two shared modules stop short of what their callers repeat.</p>
+  <p><b>Solution.</b> The overlay takes sizing; a field-frame module takes the control and its label-press target. No variant or prop value is removed.</p>
+  <ul class="list-disc pl-5 text-sm"><li>native fixes land once</li><li>eight wrappers shrink to the control</li></ul>
+</article>
+
+<!-- 15 -->
+<article id="c15" class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-serif text-xl">15. Smaller deepenings</h3>
+    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Worth exploring</span></div>
+  <div class="rounded-lg border border-slate-200 bg-white overflow-hidden">
+  <table class="w-full text-sm"><tbody class="divide-y divide-slate-100">
+    <tr><td class="p-2 w-1/3">Chip joins the pressable surface</td><td class="p-2">Three raw pressables; hover sticks on touch web, no haptic. <span class="font-mono text-xs">components/src/chip/index.tsx:138</span> · S–M</td></tr>
+    <tr><td class="p-2">Site transport profile</td><td class="p-2">Five probe verdicts copied field by field into ~10 modules; one was missed (263f85dc2). · S–M, auth path</td></tr>
+    <tr><td class="p-2">Session background jobs</td><td class="p-2">~15 render-nothing bridges in <span class="font-mono text-xs">apps/main/app/(app)/_layout.tsx:226</span>; placement rules live in comments. · S</td></tr>
+    <tr><td class="p-2">Store record in Pro</td><td class="p-2">Two write paths; the REST controller validates by if-chain. Folds into candidate 3's field list. · M</td></tr>
+    <tr><td class="p-2">Order-status questions in Free</td><td class="p-2">Ten sets with different members, none named for the question it answers. · S–M</td></tr>
+    <tr><td class="p-2">v1 checkout through the money-command seam</td><td class="p-2">Two routes take money; v1 takes no order lock. Pro's idempotency layers collapse with it. · L, high risk</td></tr>
+    <tr><td class="p-2">Order-pay panel events carry a code</td><td class="p-2">The panel recognises events by regex on English log text. <span class="font-mono text-xs">pro/assets/js/order-pay-panel.js:19</span> · M</td></tr>
+    <tr><td class="p-2">Source-text fences</td><td class="p-2">Four mechanisms, 62 tests read source files, two colour converters. One fence helper. · M</td></tr>
+    <tr><td class="p-2">Action events declared once</td><td class="p-2">Contract, rewritable keys, budget and required guards sit in parallel tables. · S</td></tr>
+    <tr><td class="p-2">Overlay web / native split</td><td class="p-2">827 lines, 16 platform branches; native fixes land between web branches. · M, high risk</td></tr>
+    <tr><td class="p-2">Electron translation pin</td><td class="p-2">59 of 65 commits are a bot rewriting a version in source. Move the pin to a data file. · S</td></tr>
+  </tbody></table></div>
+  <p class="text-sm"><b>Quick wins (mechanical):</b> duplicate <code>@wcpos/order-math</code> entry in query's package.json · <code>@wcpos/database</code> exports <code>./*</code> · dead <code>rename.json</code> in the icon scripts · commented-out login screen in <code>_layout.tsx:304</code> · E2E-only <code>require</code> in a production render (<code>pos/cart/index.tsx:193</code>) · unused exports in electron <code>util.ts</code> · stale <code>usb-query-model</code> side list · Pro's unused <code>packages/eslint</code> · two orphan investigation notes in <code>monorepo/scripts</code>.</p>
+  <p class="text-sm"><b>Already sound, leave alone:</b> the icon pipeline (the churn is three regeneration commits) · the extension dispatch host · Pro's conformance suite and webhook route · translations (one CDN) · Free's v1/v2 controller registry · the sync-protocol version gate.</p>
+</article>
+</section>
+
+<!-- ============ TOP ============ -->
+<section id="top-recommendation" class="space-y-3">
+  <h2 class="font-serif text-2xl">Top recommendation</h2>
+  <div class="rounded-xl deep p-6 space-y-2">
+    <p class="lbl text-emerald-300">Start here</p>
+    <p class="font-serif text-2xl">Phase 0, then <a class="underline" href="#c1">candidate 1</a> and <a class="underline" href="#c2">candidate 2</a>, then <a class="underline" href="#c5">candidate 5</a>.</p>
+    <p class="text-sm text-slate-200">The drift bugs are live and small. Shared workflows and the mirror manifest are low risk and end the "same fix in N repos" pattern that produced those bugs. Candidate 5 is the first real deepening: 27 recent fixes trace to it, tests already pin its output, and it clears the way for the tender press.</p>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
