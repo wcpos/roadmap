@@ -58,7 +58,7 @@ Merged, by workstream. Slice numbers are the spec's own.
 | `electron-seam` | 1 (electron #660), 2 (electron #661) | 3: fold `usb-query-model` into the typed registry |
 | `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: Free's write contract takes the app's oracle and runs it |
 | `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928) | S2: Pro dead guards and leftovers |
-| `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988) | C5-S2: close, gateway submit, cancel invoice |
+| `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988), a cancel reports every unvoided payment (#3989) | C5-S2: close, gateway submit, cancel invoice |
 | `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`) | S2: checkout money-command reads (S4 is the `paymentLegs` defect) |
 | `register-and-session` | none | 1: register state derived once; the cart column reads it |
 | `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914) | 4: fiscal writers use the forced read |
