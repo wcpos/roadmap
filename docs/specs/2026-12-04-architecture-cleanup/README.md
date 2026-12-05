@@ -56,16 +56,16 @@ Merged, by workstream. Slice numbers are the spec's own.
 |---|---|---|
 | `ci-workflows` | 1 (wcpos/.github #28, tagged v1.0.0), 2–9 (windcave #36, mercadopago #26, payarc #51, mollie #55, sumup #91, stripe #247, square #62, template #1) | 10: the translation and roadmap workflows |
 | `electron-seam` | 1 (electron #660), 2 (electron #661) | 3: fold `usb-query-model` into the typed registry |
-| `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: shared thermal test cases |
-| `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928) | S2: Pro dead guards |
+| `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: Free's write contract takes the app's oracle and runs it |
+| `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928) | S2: Pro dead guards and leftovers |
 | `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988) | C5-S2: close, gateway submit, cancel invoice |
-| `ledger-reads-and-verdicts` | 1 (monorepo #3976: `readOrderPayments` and `takenLegs`) | 2 |
-| `register-and-session` | none | 1: `deriveRegisterState` |
+| `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`) | S2: checkout money-command reads (S4 is the `paymentLegs` defect) |
+| `register-and-session` | none | 1: register state derived once; the cart column reads it |
 | `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914) | 4: fiscal writers use the forced read |
 | `free-pro-seam` | S1 (Pro #938), S2 (Free #2917), S13 (Free #2918) | S3: Free's bootstrap class |
-| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94) | 2 |
-| `ui-library` | none | 1: Chip on PressableSurface |
-| `fences-and-actions` | 1 (monorepo #3978), Maestro testID check (monorepo #3984) | 2 |
+| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94) | 2: Pro persists the version-gate notice only during the extension's own activation |
+| `ui-library` | none | 1: Chip presses on the pressable surface |
+| `fences-and-actions` | 1 (monorepo #3978), Maestro testID check (monorepo #3984) | 2: one token-sheet reader and one OKLCH module |
 
 Also merged, found along the way:
 
