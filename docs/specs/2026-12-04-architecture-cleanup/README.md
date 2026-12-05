@@ -47,3 +47,41 @@ Refuted: Free's "two reopen rules" (no wrong record reachable), the order-pay re
 5. `ui-library`, `fences-and-actions`, `deletions-and-quick-wins`.
 
 Held: the gateway, manual and zero-balance tender-mode slices wait until the coupons and store-credit release has shipped and `use-tender-flow.ts` has gone 14 days without a fix. The fiscal write path rides #673 on `next`.
+
+## Status at 2026-12-05
+
+Merged, by workstream. Slice numbers are the spec's own.
+
+| Workstream | Merged | Next slice |
+|---|---|---|
+| `ci-workflows` | 1 (wcpos/.github #28, tagged v1.0.0), 2–9 (windcave #36, mercadopago #26, payarc #51, mollie #55, sumup #91, stripe #247, square #62, template #1) | 10: the translation and roadmap workflows |
+| `electron-seam` | 1 (electron #660), 2 (electron #661) | 3: fold `usb-query-model` into the typed registry |
+| `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: Free's write contract takes the app's oracle and runs it |
+| `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928) | S2: Pro dead guards and leftovers |
+| `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988), a cancel reports every unvoided payment (#3989) | C5-S2: close, gateway submit, cancel invoice |
+| `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`) | S2: checkout money-command reads (S4 is the `paymentLegs` defect) |
+| `register-and-session` | none | 1: register state derived once; the cart column reads it |
+| `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914) | 4: fiscal writers use the forced read |
+| `free-pro-seam` | S1 (Pro #938), S2 (Free #2917), S13 (Free #2918) | S3: Free's bootstrap class |
+| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94) | 2: Pro persists the version-gate notice only during the extension's own activation |
+| `ui-library` | none | 1: Chip presses on the pressable surface |
+| `fences-and-actions` | 1 (monorepo #3978), Maestro testID check (monorepo #3984) | 2: one token-sheet reader and one OKLCH module |
+
+Also merged, found along the way:
+
+- Pro's page-cache exclusion (Pro #935) and the encoded-home-path case in both plugins (Free #2911, Pro #936).
+- Review-gate manual dispatch in three extensions (stripe #244, payarc #50, windcave #35).
+- Log masking: a digit run is read head to tail by one rule (monorepo #3974); Pro's redactor keeps whole UUIDs (Pro #943).
+- Free's test suite fails on notices and deprecations and restores error reporting between tests (Free #2915, #2919); the PHP 8.5 deprecations in production code (Free #2934); the local wp-env WooCommerce floor (Free #2936).
+
+Corrections the implementation made to these specs:
+
+- `free-order-reads-and-fiscal` slice 3: `Completion_Stamp::defer()` and `Attempts::reconcile()` keep this request's copy of status and total. The spec's claim that the `Attempts` read was only latent was wrong; `Test_Completion_Stamp::test_deferred_gateway_completion_mints_what_the_gateway_took_after_another_request_changed_the_order` depends on it.
+- `ledger-reads-and-verdicts` slice 1: one read was not enough. The reports aggregate ran 63% slower through `readOrderPayments`, so the "which legs took money" question got its own read over parsed rows, `takenLegs(rows)`.
+- `money-outcome-and-tender` D3: the mapping in the spec would have shown false sentences. Try again reuses the press's refusal routing for a record, names the payment for a void only while it holds money, and shows the store's sentence with no code for a refused cancel, capture or intent.
+- `deletions-and-quick-wins` S8: a released 1.11 → 2.0 upgrade must refuse to record schema 14 when a till table failed to create. A removed step did that as a side effect; the installer now checks both tables. S9: uninstall keeps dropping the six legacy table names.
+
+Open:
+
+- monorepo #4002 is a draft: two demonstrated races in the adopting order refresh (`readopt` / `settleMoneyCommand`), each with a test that fails on `main`, and a review concern that the guard can withhold an acknowledgement. Whether the refresh's concurrency rules get a design pass is the owner's decision.
+- All of Pro #942, Free #2924 and Free #2928 ship in one release train.
