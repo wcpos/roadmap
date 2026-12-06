@@ -48,23 +48,23 @@ Refuted: Free's "two reopen rules" (no wrong record reachable), the order-pay re
 
 Held: the gateway, manual and zero-balance tender-mode slices wait until the coupons and store-credit release has shipped and `use-tender-flow.ts` has gone 14 days without a fix. The fiscal write path rides #673 on `next`.
 
-## Status at 2026-12-05
+## Status at 2026-12-06
 
 Merged, by workstream. Slice numbers are the spec's own.
 
 | Workstream | Merged | Next slice |
 |---|---|---|
 | `ci-workflows` | 1 (wcpos/.github #28, tagged v1.0.0), 2–9 (windcave #36, mercadopago #26, payarc #51, mollie #55, sumup #91, stripe #247, square #62, template #1) | 10: the translation and roadmap workflows |
-| `electron-seam` | 1 (electron #660), 2 (electron #661) | 3: fold `usb-query-model` into the typed registry |
+| `electron-seam` | 1 (electron #660), 2 (electron #661), 3 (electron #663) | 4: the mirror manifest check rewritten in node |
 | `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: Free's write contract takes the app's oracle and runs it |
-| `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928) | S2: Pro dead guards and leftovers |
+| `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928); S2 (Pro #962); S4a–c (sumup #96, square #66, payarc #54); S5 (Free #2950) | S3: electron unused exports and the side channel list |
 | `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988), a cancel reports every unvoided payment (#3989) | C5-S2: close, gateway submit, cancel invoice |
-| `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`) | S2: checkout money-command reads (S4 is the `paymentLegs` defect) |
-| `register-and-session` | none | 1: register state derived once; the cart column reads it |
-| `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914) | 4: fiscal writers use the forced read |
+| `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`), S4 (monorepo #4024: `paymentLegs` counts a corrected leg once) | S2: checkout money-command reads (monorepo #4025, green, held at the owner's word for the 12-06 patch cut) |
+| `register-and-session` | 1 (monorepo #4012: `deriveRegisterState`), 2 (monorepo #4021: `deriveRegisterAllowed`) | 3: cashier sheet, switch confirm and open card read `state` / `allowed` |
+| `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914), 4 (#2962), 6 (#2963) | 5: Pro uses Free's forced read, after a Free release carries slice 3 and Pro's pin moves to it |
 | `free-pro-seam` | S1 (Pro #938), S2 (Free #2917), S13 (Free #2918) | S3: Free's bootstrap class |
-| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94) | 2: Pro persists the version-gate notice only during the extension's own activation |
-| `ui-library` | none | 1: Chip presses on the pressable surface |
+| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94); 2 (Pro #966); 3, `wcpos_pro_complete_order()` (Pro #967); 4, `wcpos_pro_save_reader_settings()` (Pro #968) | 5–7: SumUp, Stripe and Mollie onto the host steps, after a Pro release carries slices 2–4 |
+| `ui-library` | 1 (monorepo #4014) | 2: the overlay sizes a picker's panel against its trigger |
 | `fences-and-actions` | 1 (monorepo #3978), Maestro testID check (monorepo #3984) | 2: one token-sheet reader and one OKLCH module |
 
 Also merged, found along the way:
@@ -73,12 +73,18 @@ Also merged, found along the way:
 - Review-gate manual dispatch in three extensions (stripe #244, payarc #50, windcave #35).
 - Log masking: a digit run is read head to tail by one rule (monorepo #3974); Pro's redactor keeps whole UUIDs (Pro #943).
 - Free's test suite fails on notices and deprecations and restores error reporting between tests (Free #2915, #2919); the PHP 8.5 deprecations in production code (Free #2934); the local wp-env WooCommerce floor (Free #2936).
+- PHP 8.6: the test bootstrap, a `class_uses()` assertion and `Response_Telemetry` (Free #2958, Pro #963); the harness fails a test on a deprecation only when this plugin's code raised it (Free #2961); the matrix bot never lowers a `Tested up to` header (same PRs). Both matrix PRs then went green and merged (Free #2690, Pro #846).
+- The Reports closures E2E spec stubs every ranged order read, which ends the `hero-delta` red on `main` (monorepo #4020, issue #3934).
 
 Corrections the implementation made to these specs:
 
 - `free-order-reads-and-fiscal` slice 3: `Completion_Stamp::defer()` and `Attempts::reconcile()` keep this request's copy of status and total. The spec's claim that the `Attempts` read was only latent was wrong; `Test_Completion_Stamp::test_deferred_gateway_completion_mints_what_the_gateway_took_after_another_request_changed_the_order` depends on it.
 - `ledger-reads-and-verdicts` slice 1: one read was not enough. The reports aggregate ran 63% slower through `readOrderPayments`, so the "which legs took money" question got its own read over parsed rows, `takenLegs(rows)`.
 - `money-outcome-and-tender` D3: the mapping in the spec would have shown false sentences. Try again reuses the press's refusal routing for a record, names the payment for a void only while it holds money, and shows the store's sentence with no code for a refused cancel, capture or intent.
+- `free-order-reads-and-fiscal` slice 4: six of the seven fiscal sites read only meta, so they take `reread_meta()`; only `retry_standing()` builds a document from order fields and takes `fresh()`.
+- `register-and-session` slice 2: the panel's `mayRetry` (refused movements) matches no `allowed` field and keeps its raw flags; the count pane's Close and the band's visibility read `sessionUnreachable` and `canManageCash` directly.
+- `ui-library` slice 1: a dimmed or disabled chip keeps the web pointer, because the POS filter bar's dimmed chip is a tooltip trigger.
+- `terminal-extension-host` slice 4: `Reader_Curation::save()` reads the stored option directly, because Free's `read_raw()` is protected.
 - `deletions-and-quick-wins` S8: a released 1.11 → 2.0 upgrade must refuse to record schema 14 when a till table failed to create. A removed step did that as a side effect; the installer now checks both tables. S9: uninstall keeps dropping the six legacy table names.
 
 Open:
