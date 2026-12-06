@@ -55,7 +55,7 @@ Merged, by workstream. Slice numbers are the spec's own.
 | Workstream | Merged | Next slice |
 |---|---|---|
 | `ci-workflows` | 1 (wcpos/.github #28, tagged v1.0.0), 2–9 (windcave #36, mercadopago #26, payarc #51, mollie #55, sumup #91, stripe #247, square #62, template #1) | 10: the translation and roadmap workflows |
-| `electron-seam` | 1 (electron #660), 2 (electron #661), 3 (electron #663) | 4: the mirror manifest check rewritten in node |
+| `electron-seam` | 1 (electron #660), 2 (electron #661), 3 (electron #663), 4 (electron #664: the drift check as one node manifest of 12 mirrors) | 5: the translation pin moves to a data file |
 | `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: Free's write contract takes the app's oracle and runs it |
 | `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928); S2 (Pro #962); S4a–c (sumup #96, square #66, payarc #54); S5 (Free #2950) | S3: electron unused exports and the side channel list |
 | `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988), a cancel reports every unvoided payment (#3989) | C5-S2: close, gateway submit, cancel invoice |
@@ -85,6 +85,7 @@ Corrections the implementation made to these specs:
 - `register-and-session` slice 2: the panel's `mayRetry` (refused movements) matches no `allowed` field and keeps its raw flags; the count pane's Close and the band's visibility read `sessionUnreachable` and `canManageCash` directly.
 - `ui-library` slice 1: a dimmed or disabled chip keeps the web pointer, because the POS filter bar's dimmed chip is a tooltip trigger.
 - `terminal-extension-host` slice 4: `Reader_Curation::save()` reads the stored option directly, because Free's `read_raw()` is protected.
+- `electron-seam` slice 4: `locales.json` differed from the monorepo's by one key (`native` for `gsw`), not only by wrapping; the new check found it and the key was renamed.
 - `deletions-and-quick-wins` S8: a released 1.11 → 2.0 upgrade must refuse to record schema 14 when a till table failed to create. A removed step did that as a side effect; the installer now checks both tables. S9: uninstall keeps dropping the six legacy table names.
 
 Open:
