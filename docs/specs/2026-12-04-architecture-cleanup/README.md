@@ -48,26 +48,30 @@ Refuted: Free's "two reopen rules" (no wrong record reachable), the order-pay re
 
 Held: the gateway, manual and zero-balance tender-mode slices wait until the coupons and store-credit release has shipped and `use-tender-flow.ts` has gone 14 days without a fix. The fiscal write path rides #673 on `next`.
 
-## Status at 2026-12-06
+## Status at 2026-12-08
 
 Merged, by workstream. Slice numbers are the spec's own.
 
 | Workstream | Merged | Next slice |
 |---|---|---|
 | `ci-workflows` | 1 (wcpos/.github #28, tagged v1.0.0), 2–9 (windcave #36, mercadopago #26, payarc #51, mollie #55, sumup #91, stripe #247, square #62, template #1) | 10: the translation and roadmap workflows |
-| `electron-seam` | 1 (electron #660), 2 (electron #661), 3 (electron #663), 4 (electron #664: the drift check as one node manifest of 12 mirrors) | 5: the translation pin moves to a data file |
+| `electron-seam` | 1 (electron #660), 2 (electron #661), 3 (electron #663), 4 (electron #664: the drift check as one node manifest of 12 mirrors), 5 (electron #671: the translation pin in `translation-version.json`) | 6 |
 | `shared-contracts` | 1, thermal bounds (monorepo #3973) | 2: Free's write contract takes the app's oracle and runs it |
 | `deletions-and-quick-wins` | S1 (monorepo #3977); S7–S9, ruled "A" on 12-05 (Pro #942, Free #2924, Free #2928); S2 (Pro #962); S4a–c (sumup #96, square #66, payarc #54); S5 (Free #2950) | S3: electron unused exports and the side channel list |
 | `money-outcome-and-tender` | C5-S1 (monorepo #3975), D1 (#3972), D2 (#3985), D3 widened (#3986, #3988), a cancel reports every unvoided payment (#3989) | C5-S2: close, gateway submit, cancel invoice |
-| `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`), S4 (monorepo #4024: `paymentLegs` counts a corrected leg once) | S2: checkout money-command reads (monorepo #4025, green, held at the owner's word for the 12-06 patch cut) |
-| `register-and-session` | 1 (monorepo #4012: `deriveRegisterState`), 2 (monorepo #4021: `deriveRegisterAllowed`) | 3: cashier sheet, switch confirm and open card read `state` / `allowed` |
+| `ledger-reads-and-verdicts` | S1 (monorepo #3976: `readOrderPayments` and `takenLegs`), S4 (monorepo #4024: `paymentLegs` counts a corrected leg once), S2 (monorepo #4025: checkout money-command reads) | S6: core's second coupon classifier, which waits on the owner's choice of which coupon cases show the banner |
+| `register-and-session` | 1 (monorepo #4012: `deriveRegisterState`), 2 (monorepo #4021: `deriveRegisterAllowed`), 3 (monorepo #4054: the open card and Sign out read `allowed`; the sheet's counting reads and the switch confirm keep their own conditions, because the derived state differs from them mid-retry and mid-abandon) | 4 |
 | `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914), 4 (#2962), 6 (#2963) | 5: Pro uses Free's forced read, after a Free release carries slice 3 and Pro's pin moves to it |
 | `free-pro-seam` | S1 (Pro #938), S2 (Free #2917), S13 (Free #2918) | S3: Free's bootstrap class |
-| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94); 2 (Pro #966); 3, `wcpos_pro_complete_order()` (Pro #967); 4, `wcpos_pro_save_reader_settings()` (Pro #968) | 5–7: SumUp, Stripe and Mollie onto the host steps, after a Pro release carries slices 2–4 |
+| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94); 2 (Pro #966); 3, `wcpos_pro_complete_order()` (Pro #967); 4, `wcpos_pro_save_reader_settings()` (Pro #968); 5 (sumup #98: SumUp onto the host steps, requires Pro 2.0.9; its release needs the catalog `requires_wcpos: 2.0.9`); the host step's `@throws` documented (Pro #990) | 6–7: Stripe and Mollie onto the host steps |
 | `ui-library` | 1 (monorepo #4014) | 2: the overlay sizes a picker's panel against its trigger |
 | `fences-and-actions` | 1 (monorepo #3978), Maestro testID check (monorepo #3984) | 2: one token-sheet reader and one OKLCH module |
 
 Also merged, found along the way:
+
+- The adopting order refresh vouches only for the answer it knew and writes only over the chain it read (monorepo #4002); a stale pull is dated at its request time (monorepo #4051).
+- Pro's unused `wcpos_pro_db_upgrade_lock_ttl` filter removed, ruled "A" on 12-07 (Pro #984).
+- PayPal reader: troubleshooting logs for store owners (paypal-reader #23) and a lost-connection warning (#24); the docs name the PayPal Terminal as the required device (docs #1118).
 
 - Pro's page-cache exclusion (Pro #935) and the encoded-home-path case in both plugins (Free #2911, Pro #936).
 - Review-gate manual dispatch in three extensions (stripe #244, payarc #50, windcave #35).
@@ -90,5 +94,6 @@ Corrections the implementation made to these specs:
 
 Open:
 
-- monorepo #4002 is a draft: two demonstrated races in the adopting order refresh (`readopt` / `settleMoneyCommand`), each with a test that fails on `main`, and a review concern that the guard can withhold an acknowledgement. Whether the refresh's concurrency rules get a design pass is the owner's decision.
+- `ledger-reads-and-verdicts` S6: which coupon cases show the "store changed the totals" banner once core's second classifier is deleted is the owner's decision.
+- SumUp `main` requires Pro 2.0.9 (sumup #98); its release needs the catalog `requires_wcpos: 2.0.9`, which the owner sets.
 - All of Pro #942, Free #2924 and Free #2928 ship in one release train.
