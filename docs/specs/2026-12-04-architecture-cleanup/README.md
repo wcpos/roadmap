@@ -63,8 +63,8 @@ Merged, by workstream. Slice numbers are the spec's own.
 | `register-and-session` | 1 (monorepo #4012: `deriveRegisterState`), 2 (monorepo #4021: `deriveRegisterAllowed`), 3 (monorepo #4054: the open card and Sign out read `allowed`; the sheet's counting reads and the switch confirm keep their own conditions, because the derived state differs from them mid-retry and mid-abandon) | 4 |
 | `free-order-reads-and-fiscal` | 1 (Free #2912), 2 (#2913), 3 trimmed (#2914), 4 (#2962), 6 (#2963) | 5: Pro uses Free's forced read, after a Free release carries slice 3 and Pro's pin moves to it |
 | `free-pro-seam` | S1 (Pro #938), S2 (Free #2917), S13 (Free #2918) | S3: Free's bootstrap class |
-| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94); 2 (Pro #966); 3, `wcpos_pro_complete_order()` (Pro #967); 4, `wcpos_pro_save_reader_settings()` (Pro #968); 5 (sumup #98: SumUp onto the host steps, requires Pro 2.0.9; its release needs the catalog `requires_wcpos: 2.0.9`); the host step's `@throws` documented (Pro #990) | 6–7: Stripe and Mollie onto the host steps |
-| `ui-library` | 1 (monorepo #4014) | 2: the overlay sizes a picker's panel against its trigger |
+| `terminal-extension-host` | 1 (sumup #93); SumUp admin refunds, ruled 12-05 (sumup #94); 2 (Pro #966); 3, `wcpos_pro_complete_order()` (Pro #967); 4, `wcpos_pro_save_reader_settings()` (Pro #968); 5 (sumup #98: SumUp onto the host steps, requires Pro 2.0.9; its release needs the catalog `requires_wcpos: 2.0.9`); the host step's `@throws` documented (Pro #990); 6 (stripe #261: Stripe onto the host steps, `OrderCompletion.php` deleted); 7 (mollie #59: Mollie onto the host steps; an already-paid answer writes its history under Free's order lock) | 8 |
+| `ui-library` | 1 (monorepo #4014), 2 (monorepo #4055: the overlay sizes a picker's panel against its trigger; a pinned native multi-select narrower than 128pt now matches its trigger exactly) | 3 |
 | `fences-and-actions` | 1 (monorepo #3978), Maestro testID check (monorepo #3984) | 2: one token-sheet reader and one OKLCH module |
 
 Also merged, found along the way:
@@ -95,5 +95,5 @@ Corrections the implementation made to these specs:
 Open:
 
 - `ledger-reads-and-verdicts` S6: which coupon cases show the "store changed the totals" banner once core's second classifier is deleted is the owner's decision.
-- SumUp `main` requires Pro 2.0.9 (sumup #98); its release needs the catalog `requires_wcpos: 2.0.9`, which the owner sets.
+- SumUp, Stripe and Mollie `main` require Pro 2.0.9 (sumup #98, stripe #261, mollie #59); each release needs the catalog `requires_wcpos: 2.0.9`, which the owner sets.
 - All of Pro #942, Free #2924 and Free #2928 ship in one release train.
