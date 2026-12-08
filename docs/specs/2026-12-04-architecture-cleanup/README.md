@@ -94,5 +94,6 @@ Corrections the implementation made to these specs:
 
 Open:
 
-- monorepo #4002 is a draft: two demonstrated races in the adopting order refresh (`readopt` / `settleMoneyCommand`), each with a test that fails on `main`, and a review concern that the guard can withhold an acknowledgement. Whether the refresh's concurrency rules get a design pass is the owner's decision.
+- `ledger-reads-and-verdicts` S6: which coupon cases show the "store changed the totals" banner once core's second classifier is deleted is the owner's decision.
+- SumUp `main` requires Pro 2.0.9 (sumup #98); its release needs the catalog `requires_wcpos: 2.0.9`, which the owner sets.
 - All of Pro #942, Free #2924 and Free #2928 ship in one release train.
