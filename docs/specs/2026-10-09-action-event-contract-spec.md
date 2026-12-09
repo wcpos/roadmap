@@ -198,6 +198,8 @@ context read, the rewritable keys, the hook, the handler refactor and fee write,
 pane preview, LEDGER and README). G2 is unit-proven against a descriptor fixture and does not wait
 for G1; live proof on dev-next needs both plus a bundle dispatch.
 
+**Amended 2026-12-09 (monorepo #4103):** each event's budget, rewritable payload keys and required guard ids are declared once, in `ACTION_EVENT_SPECS` (`types.ts`). `dispatchAction` reads the record, so a tender commit or a void is refused `actions.guard_missing` when one of its guards is unregistered, whether or not the caller passes `requiredGuards`; the caller's list only adds to the event's own.
+
 ## 3. The hook (R2, R3, R4)
 
 ### 3.1 Shape
@@ -323,8 +325,8 @@ export const ACTION_HOOK_STRIKES = 3;
 
 | File | Holds |
 |---|---|
-| `types.ts` | `ActionEvent`, `ActionContracts` (payload and result per event), `ActionEventInput`, `ActionResult`, `ActionRefusal`, `ActionHook`, `ActionContext` |
-| `registry.ts` | `ACTION_API_VERSION = 1`, `ACTION_BUDGET_MS`, `ACTION_HOOK_STRIKES`, `registerActionHook`, `getActionHooks(event)`, `getActionHookState(id)`, `resetActionRegistry()` (tests), `subscribeActionRegistry` |
+| `types.ts` | `ACTION_EVENT_SPECS` (budget, rewritable keys and required guards per event), `ActionEvent`, `ActionContracts` (payload and result per event), `ActionEventInput`, `ActionResult`, `ActionRefusal`, `ActionHook`, `ActionContext` |
+| `registry.ts` | `ACTION_API_VERSION = 1`, `ACTION_BUDGET_MS` (read from `ACTION_EVENT_SPECS`), `ACTION_HOOK_STRIKES`, `registerActionHook`, `getActionHooks(event)`, `getActionHookState(id)`, `resetActionRegistry()` (tests), `subscribeActionRegistry` |
 | `dispatch.ts` | `dispatchAction(event, input, queueContext, bottom)`: builds and freezes `e`, runs the chain with the budget, tiers and strikes, calls `bottom` last |
 | `context.ts` | the read-only `ActionContext` builder |
 | `README.md` | the admission test, the tier rules, the guard-ordering example, the candidates list |
