@@ -102,5 +102,4 @@ Open:
 - Refund and reallocation fiscal retries stop after five attempts; ruled "A" on 12-08 to fix inside the fiscal work on `next` (recorded on #673).
 - Electron #674: a system-printer print and Clear Data in the packaged app were not run by hand.
 - Electron #678: no Bluetooth printer was paired on a packaged build; merged on the owner's word of 12-09, "I don't have a printer set up now, so I can test. Just merge".
-- An order carried from a closed drawer is stamped with the register the store session is bound to (monorepo #4110).
 - All of Pro #942, Free #2924 and Free #2928 ship in one release train.
