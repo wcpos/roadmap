@@ -48,7 +48,7 @@ Refuted: Free's "two reopen rules" (no wrong record reachable), the order-pay re
 
 Held: the gateway, manual and zero-balance tender-mode slices wait until the coupons and store-credit release has shipped and `use-tender-flow.ts` has gone 14 days without a fix. The fiscal write path rides #673 on `next`.
 
-## Status at 2026-12-09
+## Status at 2026-12-10
 
 Merged, by workstream. Slice numbers are the spec's own.
 
