@@ -1,5 +1,7 @@
 # Fiscal compliance for France and Spain: the v2.1.0 contract
 
+> **Note, 2026-12-12: this release is now v2.2.0.** On 2026-12-05 Paul moved fiscal compliance from v2.1.0 to v2.2.0 (his words as quoted on [#640](https://github.com/wcpos/roadmap/issues/640): "v2.1.0 is going to be the permissions release, we will do fiscal compliance in v2.2.0"). [#225](https://github.com/wcpos/roadmap/issues/225), this map and its landing tickets are in the v2.2.0 milestone. The file name and "v2.1.0" below are left as written on 2026-11-23; read them as v2.2.0. No ruling in this contract changes.
+
 Date: 2026-11-23. Lane: `next` in Free, Pro and the app (Paul, 2026-11-23: *"All work on permissions and fiscal compliance should be done on the next branch"*). Docs for this repo stay on `main`. Owner: Paul. Status: **decided except the attestation and declaration ([#657](https://github.com/wcpos/roadmap/issues/657)), which wait on [#646](https://github.com/wcpos/roadmap/issues/646) and [#659](https://github.com/wcpos/roadmap/issues/659)**. Release: [v2.1.0](https://github.com/wcpos/roadmap/issues/225). Map: [wcpos/roadmap#640](https://github.com/wcpos/roadmap/issues/640).
 
 This document is the build contract. It gathers what the map's tickets decided into one place. It does not re-decide anything. Where a section is short, the linked ticket's resolution comment holds the detail and the reasons. If the two disagree, the ticket is the ruling and this file has a defect.
