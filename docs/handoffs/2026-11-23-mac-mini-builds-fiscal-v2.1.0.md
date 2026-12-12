@@ -1,5 +1,7 @@
 # The Mac mini builds v2.1.0 fiscal compliance (#640) behind permissions: standing handoff
 
+> **Note, 2026-12-12: this release is now v2.2.0.** On 2026-12-05 Paul moved fiscal compliance from v2.1.0 to v2.2.0 ([#640](https://github.com/wcpos/roadmap/issues/640)). Permissions is v2.1.0. Read "v2.1.0" below as v2.2.0; the order and the rules are unchanged.
+
 **Date:** 2026-11-23. **Map:** [Fiscal compliance for France and Spain (v2.1.0)](https://github.com/wcpos/roadmap/issues/640). **Contract:** `docs/specs/2026-11-23-fiscal-compliance-v2.1.0-spec.md`. **Owner from here:** the Mac mini's Claude, the same session that owns the permissions build (`docs/handoffs/2026-11-22-mac-mini-builds-permissions-v2.2.0.md`). **Why this file:** the decisions are made except the attestation; what is left is sixteen landing tickets whose order is held by blocking links, built in the gaps of the permissions build and then after it.
 
 The line to add to the mini's prompt is at the end.
