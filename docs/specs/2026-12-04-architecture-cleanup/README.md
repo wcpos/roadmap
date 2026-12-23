@@ -48,7 +48,7 @@ Refuted: Free's "two reopen rules" (no wrong record reachable), the order-pay re
 
 Held: the gateway, manual and zero-balance tender-mode slices wait until the coupons and store-credit release has shipped and `use-tender-flow.ts` has gone 14 days without a fix. The fiscal write path rides #673 on `next`.
 
-## Status at 2026-12-22
+## Status at 2026-12-23
 
 Merged, by workstream. Slice numbers are the spec's own.
 
@@ -77,7 +77,9 @@ Also merged, found along the way:
 - An order write after a drawer carry stamps the carried-to register (monorepo #4110).
 - Live passes on dev-pro and dev-free on 12-10 and 12-11 led to these fixes, all merged: store sentences decode HTML entities (monorepo #4156); a web picker shows its empty row (#4157); a cashier who cannot delete orders voids by cancelling (#4158); a retried void reports and re-plans (#4159); the drawer's expected cash counts a refund once (#4160); a session acknowledgement keeps only schema fields (#4161); PAYMENT201 reworded for any payment method (#4154, docs #1129); the refund form sends one request per press and Free's refund route redirects (#4155); a retry lands the answers it received before a failure (#4163). Shipped in v2.0.7.
 - Merged after v2.0.7: a recovered payment or void writes its Logs row once (monorepo #4164); a void press shows no unanswered notice while it is in flight (#4165); the register panel's sales count follows the store's rule (#4167, #4171, Free #3049); a retried offline record writes one row (#4168); Cancel payment is not offered under the unanswered notice, and a cancel view closes once its void has landed (#4173).
-- Merged 12-16 to 12-22: a searched picker's panel stays on the side it opened on, ruled "A" on 12-16 (monorepo #4190); the receipt page answers cross-origin reads and a bad key with 403 (Free #3075); the pay and received pages answer their refusals with 4xx (Free #3079); a coupon line keeps the uuid the till posted (Free #3082); a refused create deletes the draft it left, ruled on 12-22 (Free #3120); the refund form offers the refundable balance on a cash-rounded sale (monorepo #4196; its round-down case is refused by the store and is fixed in monorepo #4290, open); the review gate reads a bot reply with its fenced blocks removed (wcpos/.github #31, tagged v1.0.1; monorepo pin in #4283).
+- Merged 12-16 to 12-22: a searched picker's panel stays on the side it opened on, ruled "A" on 12-16 (monorepo #4190); the receipt page answers cross-origin reads and a bad key with 403 (Free #3075); the pay and received pages answer their refusals with 4xx (Free #3079); a coupon line keeps the uuid the till posted (Free #3082); a refused create deletes the draft it left, ruled on 12-22 (Free #3120); the refund form offers the refundable balance on a cash-rounded sale (monorepo #4196; its round-down case was refused by the store and is fixed by monorepo #4290, which sends the rounding fee line with a full refund); the review gate reads a bot reply with its fenced blocks removed (wcpos/.github #31, tagged v1.0.1; monorepo pin in #4283).
+- Merged 12-22 to 12-23: a refund receipt keeps a refunded negative fee's sign (Free #3131); refunding a line one unit at a time returns the line exactly (monorepo #4292); a payment voided elsewhere re-plans the open checkout, and its rounding sweep runs in the order's slot (monorepo #4166).
+- Decided 12-23: the refused-coupon conversion records the amounts the till applied instead of replaying the coupon (Free #3143 open; Free #3066 is superseded).
 - PayPal reader: troubleshooting logs for store owners (paypal-reader #23) and a lost-connection warning (#24); the docs name the PayPal Terminal as the required device (docs #1118).
 
 - Pro's page-cache exclusion (Pro #935) and the encoded-home-path case in both plugins (Free #2911, Pro #936).
